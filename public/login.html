@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Entrar — Central de Atendimentos JC</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          jc: { grafite: '#111318', roxo: '#7138C8', azul: '#2563EB', gelo: '#F5F5F7' },
+          wpp: { 300: '#b794f4', 400: '#9b6ee3', 500: '#7138C8', 600: '#7138C8', 700: '#5b2ba5' }
+        }
+      }
+    }
+  }
+</script>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="min-h-screen flex items-center justify-center p-4" style="background: radial-gradient(circle at 30% 0%, rgba(113,56,200,0.18), transparent 48%), radial-gradient(circle at 80% 100%, rgba(37,99,235,0.14), transparent 50%), #0b0d11;">
+  <div class="w-full max-w-sm">
+    <div class="text-center mb-7">
+      <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl text-white mb-4 shadow-lg" style="background: linear-gradient(135deg, #7138C8 0%, #2563EB 100%);">
+        <span class="font-display font-extrabold text-base tracking-tight">JC</span>
+      </div>
+      <h1 class="title-jc text-xl">Central de Atendimentos JC</h1>
+      <p class="text-[#b4b9c5] text-sm mt-1">JC Informática · Acesso à plataforma</p>
+    </div>
+
+    <div class="card p-6 shadow-2xl">
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Email</label>
+          <input type="email" name="email" required class="field" placeholder="seu@email.com" autocomplete="email">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Senha</label>
+          <input type="password" name="senha" required class="field" placeholder="••••••••" autocomplete="current-password">
+        </div>
+        <p id="msgErro" class="text-xs text-red-400 bg-red-500/10 border border-red-500/25 rounded-lg px-3 py-2 text-center hidden"></p>
+        <button type="submit" id="btnLogin" class="btn-primary w-full py-2.5 text-sm">Entrar</button>
+      </form>
+    </div>
+
+    <p class="text-xs text-[#7c8394] text-center mt-5">
+      Utilize as credenciais configuradas pelo administrador.
+    </p>
+  </div>
+
+<script src="/js/firebase-bundle.js"></script>
+<script>
+const form = document.getElementById('loginForm');
+const btn = document.getElementById('btnLogin');
+const msg = document.getElementById('msgErro');
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  msg.classList.add('hidden');
+  btn.disabled = true;
+  btn.textContent = 'Entrando…';
+  try {
+    if (!window.firebaseClient || typeof window.firebaseClient.signIn !== 'function') {
+      msg.textContent = 'Erro ao inicializar autenticação. Recarregue a página.';
+      msg.classList.remove('hidden');
+      return;
+    }
+
+    let idToken;
+    try {
+      const cred = await window.firebaseClient.signIn(form.email.value.trim(), form.senha.value);
+      idToken = cred && cred.user && typeof cred.user.getIdToken === 'function'
+        ? await cred.user.getIdToken()
+        : await window.firebaseClient.getIdToken();
+      if (!idToken) {
+        throw { code: 'auth/invalid-credential' };
+      }
+    } catch (fbErr) {
+      msg.textContent = typeof window.firebaseClient.mapAuthError === 'function'
+        ? window.firebaseClient.mapAuthError(fbErr)
+        : 'Não foi possível realizar o login. Tente novamente.';
+      msg.classList.remove('hidden');
+      return;
+    }
+
+    let res;
+    try {
+      res = await fetch('/api/auth/session', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken }),
+      });
+    } catch (netErr) {
+      try {
+        if (typeof window.firebaseClient.signOut === 'function') {
+          await window.firebaseClient.signOut();
+        }
+      } catch (_) {}
+      msg.textContent = 'Erro de conexão com o servidor';
+      msg.classList.remove('hidden');
+      return;
+    }
+
+    let data = {};
+    try { data = await res.json(); } catch (_) { data = {}; }
+    if (!res.ok) {
+      try {
+        if (typeof window.firebaseClient.signOut === 'function') {
+          await window.firebaseClient.signOut();
+        }
+      } catch (_) {}
+      msg.textContent = data.message || 'Não foi possível iniciar a sessão no servidor.';
+      msg.classList.remove('hidden');
+      return;
+    }
+    window.location.href = '/app.html';
+  } catch (err) {
+    msg.textContent = 'Erro de conexão com o servidor';
+    msg.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
+  }
+});
+</script>
+</body>
+</html>

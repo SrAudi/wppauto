@@ -1,0 +1,41 @@
+{
+  "name": "wpp-helpdesk",
+  "version": "1.0.0",
+  "description": "Plataforma local de atendimento multiusuário para uma única conta WhatsApp com Firebase Auth e Cloud Firestore",
+  "main": "src/server.js",
+  "scripts": {
+    "build:client": "esbuild src/client/firebase-init.js --bundle --format=iife --outfile=public/js/firebase-bundle.js",
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js",
+    "test": "node --test tests/unit/*.test.js",
+    "check": "node scripts/check-syntax.js"
+  },
+  "keywords": [
+    "whatsapp",
+    "helpdesk",
+    "baileys",
+    "firebase",
+    "firestore",
+    "firebase-auth",
+    "socket.io"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "firebase": "^13.5.1",
+    "firebase-admin": "^14.7.0",
+    "jszip": "^3.10.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.3",
+    "socket.io": "^4.8.1",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "nodemon": "^3.1.9"
+  }
+}
