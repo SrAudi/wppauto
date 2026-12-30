@@ -36,7 +36,7 @@ function collectContactWaKeys(contato) {
   return keys;
 }
 
-function registerPendingAutoSend(contato, text) {
+function registerPendingAutoSend(contato, text, type = 'text') {
   const now = Date.now();
   pruneEchoTracker(now);
   const token = pendingSeq++;
@@ -44,6 +44,7 @@ function registerPendingAutoSend(contato, text) {
     token,
     waKeys: collectContactWaKeys(contato),
     text: String(text || '').trim(),
+    type: String(type || 'text').trim().toLowerCase(),
     expiresAt: now + ECHO_PENDING_TTL_MS,
   });
   return token;
@@ -61,7 +62,7 @@ function registerAutoWaMessageId(waMessageId) {
   knownAutoWaMessageIds.set(String(waMessageId), now + ECHO_WA_ID_TTL_MS);
 }
 
-function consumeAutomationEcho({ waMessageId = null, waId = null, remoteJid = null, content = null } = {}) {
+function consumeAutomationEcho({ waMessageId = null, waId = null, remoteJid = null, content = null, type = null } = {}) {
   const now = Date.now();
   pruneEchoTracker(now);
 
@@ -69,17 +70,23 @@ function consumeAutomationEcho({ waMessageId = null, waId = null, remoteJid = nu
     return true;
   }
 
-  if (content === null || content === undefined) {
-    return false;
-  }
-
-  const incomingText = String(content).trim();
   const incomingKey = normalizeWaKey(waId || remoteJid);
   if (!incomingKey) return false;
 
-  const idx = pendingAutoSends.findIndex((p) => (
-    p.waKeys.has(incomingKey) && p.text === incomingText
-  ));
+  const incomingType = type ? String(type).trim().toLowerCase() : null;
+  const hasContent = content !== null && content !== undefined;
+  if (!hasContent && !incomingType) {
+    return false;
+  }
+  const incomingText = hasContent ? String(content).trim() : '';
+
+  const idx = pendingAutoSends.findIndex((p) => {
+    if (!p.waKeys.has(incomingKey)) return false;
+    if (incomingType && incomingType !== 'text' && p.type === incomingType) {
+      return true;
+    }
+    return hasContent && p.text === incomingText && (p.type === 'text' || !incomingType || p.type === incomingType);
+  });
   if (idx >= 0) {
     pendingAutoSends.splice(idx, 1);
     if (waMessageId) {
@@ -236,6 +243,9 @@ module.exports = {
   getCandidateJids,
   sendWithLidFallback,
   sendAutomationText,
+  registerPendingAutoSend,
+  removePendingAutoSend,
+  registerAutoWaMessageId,
   consumeAutomationEcho,
   clearAutomationEchoTrackerForTest,
 };

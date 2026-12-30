@@ -19,6 +19,7 @@ const cookieParser = require('cookie-parser');
 const cors = require('cors');
 const { Server } = require('socket.io');
 const { loadEnv } = require('./utils/load-env');
+const { resolveEntryHtmlFile, isMobileUserAgent } = require('./utils/device-view');
 
 // --- carrega .env e .env.local centralizadamente antes dos demais módulos ---
 loadEnv({ rootDir: path.join(__dirname, '..') });
@@ -57,6 +58,19 @@ app.use(express.json({
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cors({ origin: CORS_ORIGIN, credentials: true }));
 
+// --- entrada estrita Desktop (/app.html) vs Mobile (/mobile.html) ---
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, '..', 'public', resolveEntryHtmlFile(req)));
+});
+
+// Bloqueia acesso de dispositivos móveis à tela desktop (/app.html) diretamente no servidor
+app.get('/app.html', (req, res, next) => {
+  if (isMobileUserAgent(req.headers && req.headers['user-agent'])) {
+    return res.redirect(302, '/mobile.html');
+  }
+  return next();
+});
+
 // --- arquivos estáticos (frontend) ---
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
@@ -82,6 +96,9 @@ app.use('/api/audit', require('./routes/audit'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/whatsapp', require('./routes/whatsapp'));
 app.use('/api/backup', require('./routes/backup'));
+app.use('/api/reputation', require('./routes/reputation'));
+app.use('/api/system/update', require('./routes/system-update'));
+app.use('/api/system/firebase', require('./routes/firebase-config'));
 
 // health check
 app.get('/api/health', (req, res) => {
@@ -96,9 +113,9 @@ app.use('/api', (req, res) => {
   });
 });
 
-// fallback: qualquer rota desconhecida devolve o app.html
+// fallback: qualquer rota desconhecida devolve a tela adequada (app.html ou mobile.html)
 app.get('*', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'app.html'));
+  res.sendFile(path.join(__dirname, '..', 'public', resolveEntryHtmlFile(req)));
 });
 
 // --- middleware global de erro JSON (sem expor stack traces) ---
@@ -123,9 +140,24 @@ app.use((err, req, res, next) => {
 require('./sockets')(io);
 
 async function iniciar() {
-  // inicializa o banco (Cloud Firestore) + seed idempotente
+  // inicializa o banco (Cloud Firestore) + seed idempotente (ou entra em Modo Setup se não houver Firebase anexado)
   const db = require('./db');
-  await db.init();
+  const firebaseAdmin = require('./firebase-admin');
+  const fbStatus = firebaseAdmin.isFirebaseConfigured();
+  if (!fbStatus.configured) {
+    console.warn('[server] Modo Setup: nenhum Firebase anexado. Acesse http://localhost:' + PORT + ' com login local "admin" e anexe seu Firebase em Banco de Dados.');
+  } else {
+    try {
+      await db.init();
+    } catch (initErr) {
+      const msg = initErr && initErr.message ? String(initErr.message) : '';
+      if ((initErr && initErr.code === 8) || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('Quota exceeded')) {
+        console.warn('[server] Aviso: cota diária do Cloud Firestore atingida (RESOURCE_EXHAUSTED) durante db.init(). O servidor iniciará em modo de espera até a cota renovar ou outro Firebase ser anexado.');
+      } else {
+        throw initErr;
+      }
+    }
+  }
 
   // inicializa WhatsApp (Baileys)
   const wa = require('./wa');
@@ -139,9 +171,19 @@ async function iniciar() {
   channels.facebook.setIo(io);
   channels.olx.setIo(io);
 
-  // inicializa monitor de inatividade do modo Automático da IA Humanizada (despedida automática)
+  // inicializa agendadores dependentes do Firestore somente quando há Firebase anexado
   const aiAutoReply = require('./services/ai-auto-reply');
-  aiAutoReply.startInactivityMonitor({ db, wa, channels, io });
+  const updater = require('./services/updater');
+  const slaMonitor = require('./services/sla-monitor');
+  global.__onUpdateRestart = (exitCode) => shutdown('UPDATE_RESTART', exitCode);
+  global.__startFirebaseSchedulers = () => {
+    aiAutoReply.startInactivityMonitor({ db, wa, channels, io });
+    updater.startUpdateScheduler({ db, io, onRestartRequest: global.__onUpdateRestart });
+    slaMonitor.startSlaMonitor({ db, io });
+  };
+  if (fbStatus.configured) {
+    global.__startFirebaseSchedulers();
+  }
 
   // sobe o servidor HTTP
   server.listen(PORT, HOST, () => {
@@ -173,19 +215,34 @@ async function iniciar() {
   });
 }
 
-function shutdown(signal) {
-  console.log(`[server] Recebido ${signal}, encerrando...`);
+let shuttingDown = false;
+function shutdown(signal, exitCode = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] Recebido ${signal}, encerrando (code=${exitCode})...`);
+  try {
+    require('./services/updater').stopUpdateScheduler();
+  } catch (e) { /* ignora */ }
   try {
     require('./services/ai-auto-reply').stopInactivityMonitor();
+  } catch (e) { /* ignora */ }
+  try {
+    require('./services/sla-monitor').stopSlaMonitor();
   } catch (e) { /* ignora */ }
   try {
     require('./utils/presence').clearAll();
   } catch (e) { /* ignora */ }
   try {
+    require('./wa').disconnect(false);
+  } catch (e) { /* ignora */ }
+  try {
     io.close();
   } catch (e) { /* ignora */ }
+  const forceTimer = setTimeout(() => process.exit(exitCode), 4000);
+  if (typeof forceTimer.unref === 'function') forceTimer.unref();
   server.close(() => {
-    process.exit(0);
+    clearTimeout(forceTimer);
+    process.exit(exitCode);
   });
 }
 

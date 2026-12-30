@@ -50,4 +50,13 @@ echo ATENCAO: Use apenas na rede local. Nao abra portas no roteador nem exponha 
 echo ================================================
 echo.
 
+:run_server
+set "WPP_SUPERVISED=1"
 node src/server.js
+set "EXIT_CODE=%ERRORLEVEL%"
+if "%EXIT_CODE%"=="75" (
+  echo.
+  echo [UPDATE] Atualizacao aplicada com sucesso! Reiniciando servidor em 2 segundos...
+  timeout /t 2 /nobreak >nul
+  goto run_server
+)

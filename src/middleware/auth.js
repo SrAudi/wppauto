@@ -7,10 +7,141 @@
  * se o cargo do usuário possui a permissão exigida no Firestore.
  */
 
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const defaultDb = require('../db');
 const { getFirebaseAdmin } = require('../firebase-admin');
 
 const COOKIE_NAME = process.env.SESSION_COOKIE_NAME || 'wpp_session';
+const LOCAL_TOKEN_PREFIX = 'local.';
+const LOCAL_SECRET_PATH = path.join(__dirname, '..', '..', 'data', '.local-session-secret');
+let cachedLocalSecret = null;
+
+function getLocalSessionSecret(env = process.env) {
+  const fromEnv = env && typeof env.LOCAL_SESSION_SECRET === 'string' ? env.LOCAL_SESSION_SECRET.trim() : '';
+  if (fromEnv) return fromEnv;
+  if (cachedLocalSecret) return cachedLocalSecret;
+  try {
+    if (fs.existsSync(LOCAL_SECRET_PATH)) {
+      const saved = fs.readFileSync(LOCAL_SECRET_PATH, 'utf8').trim();
+      if (saved.length >= 32) {
+        cachedLocalSecret = saved;
+        return cachedLocalSecret;
+      }
+    }
+    fs.mkdirSync(path.dirname(LOCAL_SECRET_PATH), { recursive: true });
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(LOCAL_SECRET_PATH, generated, { mode: 0o600 });
+    cachedLocalSecret = generated;
+    return cachedLocalSecret;
+  } catch (e) {
+    cachedLocalSecret = crypto.randomBytes(32).toString('hex');
+    return cachedLocalSecret;
+  }
+}
+
+function getLocalAdminCredentials(env = process.env) {
+  const rawEnabled = env && env.LOCAL_ADMIN_ENABLED !== undefined
+    ? String(env.LOCAL_ADMIN_ENABLED).trim().toLowerCase()
+    : 'true';
+  const enabled = rawEnabled !== 'false' && rawEnabled !== '0' && rawEnabled !== 'no';
+  const username = (env && typeof env.LOCAL_ADMIN_USER === 'string' && env.LOCAL_ADMIN_USER.trim())
+    ? env.LOCAL_ADMIN_USER.trim().toLowerCase()
+    : 'admin@admin.com';
+  const password = (env && typeof env.LOCAL_ADMIN_PASSWORD === 'string' && env.LOCAL_ADMIN_PASSWORD !== '')
+    ? env.LOCAL_ADMIN_PASSWORD
+    : '19022022';
+  return { enabled, username, password };
+}
+
+function timingSafeEqualsText(a, b) {
+  const h1 = crypto.createHash('sha256').update(String(a || '')).digest();
+  const h2 = crypto.createHash('sha256').update(String(b || '')).digest();
+  return crypto.timingSafeEqual(h1, h2);
+}
+
+function verifyLocalAdminCredentials(identifier, password, env = process.env) {
+  const creds = getLocalAdminCredentials(env);
+  if (!creds.enabled) return false;
+  const cleanUser = String(identifier || '').trim().toLowerCase();
+  if (!cleanUser || !password) return false;
+  const shortUser = creds.username.includes('@') ? creds.username.split('@')[0] : creds.username;
+  const userMatches = (
+    cleanUser === creds.username
+    || cleanUser === shortUser
+    || cleanUser === `${shortUser}@local`
+    || cleanUser === 'admin@admin.com'
+  );
+  if (!userMatches) return false;
+  return timingSafeEqualsText(String(password), String(creds.password));
+}
+
+function buildLocalAdminUser(username = 'admin@admin.com') {
+  const email = String(username || 'admin@admin.com').includes('@')
+    ? String(username)
+    : `${username}@admin.com`;
+  return {
+    id: 'local_admin',
+    uid: 'local_admin',
+    nome: 'Administrador Local',
+    email,
+    cargo_id: 'admin',
+    cargo_nome: 'Administrador',
+    cargo_nivel: 3,
+    departamento_id: 'atendimento',
+    departamento_nome: 'Atendimento',
+    ativo: true,
+    is_local_admin: true,
+  };
+}
+
+function createLocalSessionToken(user = buildLocalAdminUser(), { expiresInMs = SESSION_EXPIRES_MS, env = process.env } = {}) {
+  const now = Date.now();
+  const payloadObj = {
+    uid: user.id || 'local_admin',
+    email: user.email || 'admin@local',
+    nome: user.nome || 'Administrador Local',
+    iat: now,
+    exp: now + Math.max(60 * 1000, Number(expiresInMs) || SESSION_EXPIRES_MS),
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getLocalSessionSecret(env))
+    .update(payloadB64)
+    .digest('base64url');
+  return `${LOCAL_TOKEN_PREFIX}${payloadB64}.${sig}`;
+}
+
+function verifyLocalSessionToken(token, env = process.env) {
+  if (typeof token !== 'string' || !token.startsWith(LOCAL_TOKEN_PREFIX)) return null;
+  const body = token.slice(LOCAL_TOKEN_PREFIX.length);
+  const dot = body.indexOf('.');
+  if (dot <= 0) return null;
+  const payloadB64 = body.slice(0, dot);
+  const sig = body.slice(dot + 1);
+  if (!payloadB64 || !sig) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getLocalSessionSecret(env))
+    .update(payloadB64)
+    .digest('base64url');
+  if (!timingSafeEqualsText(sig, expectedSig)) return null;
+
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch (e) {
+    return null;
+  }
+  if (!payload || !payload.uid || !payload.exp || Number(payload.exp) <= Date.now()) {
+    return null;
+  }
+  const creds = getLocalAdminCredentials(env);
+  if (!creds.enabled) return null;
+  const user = buildLocalAdminUser(creds.username);
+  return { user, decoded: { uid: user.id, email: user.email, local: true } };
+}
 const DEFAULT_SESSION_EXPIRES_DAYS = 7;
 const MIN_SESSION_EXPIRES_DAYS = 1;
 const MAX_SESSION_EXPIRES_DAYS = 14;
@@ -43,7 +174,14 @@ function getAuthDeps() {
   if (injectedDeps && injectedDeps.auth && injectedDeps.db) {
     return injectedDeps;
   }
-  const auth = injectedDeps && injectedDeps.auth ? injectedDeps.auth : getFirebaseAdmin().auth;
+  let auth = injectedDeps && injectedDeps.auth ? injectedDeps.auth : null;
+  if (!auth) {
+    try {
+      auth = getFirebaseAdmin().auth;
+    } catch (e) {
+      auth = null;
+    }
+  }
   const db = injectedDeps && injectedDeps.db ? injectedDeps.db : defaultDb;
   return { auth, db };
 }
@@ -66,7 +204,26 @@ async function verifyAuthToken({ cookieToken, bearerToken } = {}) {
     return { ok: false, error: 'não_autenticado', message: 'Sessão não encontrada' };
   }
 
+  // Sessão local assinada (admin local) — funciona com 0 leituras no Firestore e mesmo sem Firebase anexado
+  if (hasCookie && String(cookieToken).startsWith(LOCAL_TOKEN_PREFIX)) {
+    const localRes = verifyLocalSessionToken(String(cookieToken));
+    if (localRes) {
+      return { ok: true, user: localRes.user, decoded: localRes.decoded, source: 'local_cookie' };
+    }
+    return { ok: false, error: 'token_invalido', message: 'Sessão local expirada ou inválida' };
+  }
+  if (hasBearer && String(bearerToken).startsWith(LOCAL_TOKEN_PREFIX)) {
+    const localRes = verifyLocalSessionToken(String(bearerToken));
+    if (localRes) {
+      return { ok: true, user: localRes.user, decoded: localRes.decoded, source: 'local_bearer' };
+    }
+    return { ok: false, error: 'token_invalido', message: 'Sessão local expirada ou inválida' };
+  }
+
   const { auth, db } = getAuthDeps();
+  if (!auth) {
+    return { ok: false, error: 'firebase_nao_configurado', message: 'Firebase ainda não está configurado. Entre com o login local admin.' };
+  }
   let decoded = null;
   let source = null;
 
@@ -198,6 +355,12 @@ module.exports = {
   isCookieSecure,
   setSessionCookie,
   clearSessionCookie,
+  getLocalAdminCredentials,
+  verifyLocalAdminCredentials,
+  buildLocalAdminUser,
+  createLocalSessionToken,
+  verifyLocalSessionToken,
+  LOCAL_TOKEN_PREFIX,
   SESSION_EXPIRES_MS,
   COOKIE_NAME,
   setAuthDepsForTest,

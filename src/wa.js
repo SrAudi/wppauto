@@ -38,6 +38,7 @@ const defaultDb = require('./db');
 const defaultAutomationEngine = require('./automations/engine');
 const { consumeAutomationEcho } = require('./utils/wa-send');
 const { emitNotificationForConversation, emitToAuthorizedSockets } = require('./sockets');
+const slaMonitor = require('./services/sla-monitor');
 const { UPLOAD_DIR } = require('./middleware/upload');
 
 let db = defaultDb;
@@ -417,6 +418,8 @@ async function enrichBusinessContact(contact, force = false) {
   return true;
 }
 
+const pendingGroupUpserts = new Map();
+
 /** Sincroniza grupos participantes (groups.upsert / groups.update / groupFetchAllParticipating). */
 async function handleGroupsUpsert(waGroups) {
   if (!Array.isArray(waGroups) || waGroups.length === 0) return 0;
@@ -429,48 +432,58 @@ async function handleGroupsUpsert(waGroups) {
     const subject = (g.subject && String(g.subject).trim()) || '';
     const participantsCount = Array.isArray(g.participants) ? g.participants.length : (g.size != null ? Number(g.size) : null);
 
-    try {
-      const existing = await db.contacts.getByWaId(groupJid);
-      if (!existing) {
-        const now = Date.now();
-        const created = await db.contacts.create({
-          wa_id: groupJid,
-          wa_jid: groupJid,
-          nome: subject || 'Grupo do WhatsApp',
-          telefone: '',
-          is_group: true,
-          group_subject: subject || 'Grupo do WhatsApp',
-          participants_count: participantsCount,
-          criado_em: now,
-          atualizado_em: now,
-        });
-        synced += 1;
-        if (ioRef.io && created) {
-          ioRef.io.emit('group:updated', { contactId: created.id, wa_id: groupJid, nome: created.nome, participants_count: created.participants_count });
-        }
-      } else {
-        const patch = {};
-        if (!existing.is_group) patch.is_group = true;
-        if (!existing.wa_jid) patch.wa_jid = groupJid;
-        if (subject && existing.group_subject !== subject) {
-          patch.group_subject = subject;
-          if (!existing.nome_manual) patch.nome = subject;
-        }
-        if (participantsCount != null && existing.participants_count !== participantsCount) {
-          patch.participants_count = participantsCount;
-        }
-        if (Object.keys(patch).length > 0) {
-          const updated = await db.contacts.update(existing.id, patch);
-          if (ioRef.io && updated) {
-            ioRef.io.emit('group:updated', { contactId: updated.id, wa_id: groupJid, nome: updated.nome, participants_count: updated.participants_count });
-            ioRef.io.emit('contact:updated', { contactId: updated.id, wa_id: groupJid, nome: updated.nome || '', is_group: true, participants_count: updated.participants_count });
+    const prevLock = pendingGroupUpserts.get(groupJid) || Promise.resolve();
+    const runTask = prevLock.then(async () => {
+      try {
+        const existing = await db.contacts.getByWaId(groupJid);
+        if (!existing) {
+          const now = Date.now();
+          const created = await db.contacts.create({
+            wa_id: groupJid,
+            wa_jid: groupJid,
+            nome: subject || 'Grupo do WhatsApp',
+            telefone: '',
+            is_group: true,
+            group_subject: subject || 'Grupo do WhatsApp',
+            participants_count: participantsCount,
+            criado_em: now,
+            atualizado_em: now,
+          });
+          synced += 1;
+          if (ioRef.io && created) {
+            ioRef.io.emit('group:updated', { contactId: created.id, wa_id: groupJid, nome: created.nome, participants_count: created.participants_count });
           }
+        } else {
+          const patch = {};
+          if (!existing.is_group) patch.is_group = true;
+          if (!existing.wa_jid) patch.wa_jid = groupJid;
+          if (subject && existing.group_subject !== subject) {
+            patch.group_subject = subject;
+            if (!existing.nome_manual) patch.nome = subject;
+          }
+          if (participantsCount != null && existing.participants_count !== participantsCount) {
+            patch.participants_count = participantsCount;
+          }
+          if (Object.keys(patch).length > 0) {
+            const updated = await db.contacts.update(existing.id, patch);
+            if (ioRef.io && updated) {
+              ioRef.io.emit('group:updated', { contactId: updated.id, wa_id: groupJid, nome: updated.nome, participants_count: updated.participants_count });
+              ioRef.io.emit('contact:updated', { contactId: updated.id, wa_id: groupJid, nome: updated.nome || '', is_group: true, participants_count: updated.participants_count });
+            }
+          }
+          synced += 1;
         }
-        synced += 1;
+      } catch (e) {
+        // tolera erro individual de sincronização de grupo
       }
-    } catch (e) {
-      // tolera erro individual de sincronização de grupo
-    }
+    });
+    const tracked = runTask.finally(() => {
+      if (pendingGroupUpserts.get(groupJid) === tracked) {
+        pendingGroupUpserts.delete(groupJid);
+      }
+    });
+    pendingGroupUpserts.set(groupJid, tracked);
+    await tracked;
   }
   return synced;
 }
@@ -1021,6 +1034,27 @@ async function handleIncomingMessage(m, opts = {}) {
   const msg = unwrapMessageContent(m.message);
   if (!msg) return;
 
+  // Verificação antecipada de eco fromMe antes de baixar mídia do servidor WhatsApp,
+  // evitando download órfão e duplicação de áudios/anexos enviados pelo painel ou IA.
+  if (isFromMe) {
+    const earlyWaId = stripJidDomain(remoteJid);
+    const earlyType = msg.audioMessage ? 'audio'
+      : msg.imageMessage ? 'image'
+        : (msg.videoMessage || msg.ptvMessage) ? 'video'
+          : msg.documentMessage ? 'document'
+            : msg.stickerMessage ? 'sticker'
+              : (msg.conversation || msg.extendedTextMessage) ? 'text' : null;
+    const earlyText = msg.conversation
+      || (msg.extendedTextMessage && msg.extendedTextMessage.text)
+      || (msg.imageMessage && msg.imageMessage.caption)
+      || (msg.videoMessage && msg.videoMessage.caption)
+      || (msg.documentMessage && msg.documentMessage.caption)
+      || '';
+    if (earlyType && consumeAutomationEcho({ waMessageId, waId: earlyWaId, remoteJid, content: earlyText, type: earlyType })) {
+      return;
+    }
+  }
+
   let content = '';
   let type = 'text';
   let mediaInfo = null;
@@ -1139,7 +1173,7 @@ async function handleIncomingMessage(m, opts = {}) {
   const waTimestamp = m.messageTimestamp ? Number(m.messageTimestamp) * 1000 : Date.now();
   const isGroup = isGroupJid(remoteJid);
   const waId = stripJidDomain(remoteJid);
-  if (isFromMe && consumeAutomationEcho({ waMessageId, waId, remoteJid, content })) {
+  if (isFromMe && consumeAutomationEcho({ waMessageId, waId, remoteJid, content, type })) {
     return;
   }
 
@@ -1502,6 +1536,7 @@ async function handleIncomingMessage(m, opts = {}) {
           notifConversation = { ...conversation, ...refreshed, is_group: isGroup };
         }
       }
+      slaMonitor.trackConversation(notifConversation);
       emitNotificationForConversation(ioRef.io, notifConversation, {
         id: savedMsg.id,
         conversationId: convIdStr,

@@ -362,7 +362,12 @@ test('frontend: chat-helpers formata grupo sem telefone, groups.js lista grupos 
   windowObj.socketIO = { joinConversation() {}, leaveConversation() {} };
   windowObj.api = async (url) => {
     if (url.startsWith('/api/contacts')) {
-      return { contacts: [{ id: 'c_grp', wa_id: '120363999@g.us', nome: 'Grupo Suporte', group_subject: 'Grupo Suporte', participants_count: 8, is_group: true }] };
+      return {
+        contacts: [
+          { id: 'c_grp', wa_id: '120363999@g.us', nome: 'Grupo Suporte', group_subject: 'Grupo Suporte', participants_count: 8, is_group: true },
+          { id: 'c_grp_dup', wa_id: '120363999@g.us', wa_jid: '120363999@g.us', nome: 'Grupo do WhatsApp', group_subject: 'Grupo do WhatsApp', participants_count: null, is_group: true },
+        ],
+      };
     }
     if (url.startsWith('/api/conversations?tipo=grupos')) {
       return { conversations: [{ id: 'conv_grp', contact_id: 'c_grp', is_group: true, contato_nome: 'Grupo Suporte', participants_count: 8, ultimo_atendimento_em: Date.now() }] };
@@ -388,6 +393,7 @@ test('frontend: chat-helpers formata grupo sem telefone, groups.js lista grupos 
   assert.match(grpDisp.subtitle, /8 participantes/);
 
   await windowObj.grupos.carregar();
+  assert.equal(windowObj.grupos._lista.length, 1, 'Deve deduplicar contatos de grupo com o mesmo wa_jid');
   assert.match(getEl('listaGrupos').innerHTML, /Grupo Suporte/);
   assert.match(getEl('listaGrupos').innerHTML, /grupos\.abrirIdx\(0\)/);
 

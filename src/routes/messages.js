@@ -12,7 +12,13 @@ const { authenticate, authorize, getAuthDeps } = require('../middleware/auth');
 const { UPLOAD_DIR } = require('../middleware/upload');
 const wa = require('../wa');
 const channels = require('../channels');
-const { getCandidateJids, sendWithLidFallback } = require('../utils/wa-send');
+const {
+  getCandidateJids,
+  sendWithLidFallback,
+  registerPendingAutoSend,
+  removePendingAutoSend,
+  registerAutoWaMessageId,
+} = require('../utils/wa-send');
 const { emitToAuthorizedSockets } = require('../sockets');
 const aiAutoReply = require('../services/ai-auto-reply');
 const presence = require('../utils/presence');
@@ -298,14 +304,19 @@ router.post('/', authorize('messages.send'), async (req, res) => {
 
       if (candidateJids.length > 0 && wa.isConnected()) {
         presence.stopPresence(conversationId).catch(() => {});
+        const pendingToken = registerPendingAutoSend(contato, content, resolvedType);
         const sendRes = await sendWithLidFallback({ contato, sendFn: sendToJid, db });
         if (sendRes.ok) {
           if (sendRes.waMessageId) {
+            registerAutoWaMessageId(sendRes.waMessageId);
+            removePendingAutoSend(pendingToken);
             await db.messages.update(created.id, { wa_message_id: sendRes.waMessageId, status: 'entregue' });
           } else {
+            removePendingAutoSend(pendingToken);
             await db.messages.update(created.id, { status: 'entregue' });
           }
         } else {
+          removePendingAutoSend(pendingToken);
           console.error(`[messages] Erro ao enviar via WhatsApp (${candidateJids.join(' / ')}):`, sendRes.error ? sendRes.error.message : 'erro_desconhecido');
           await db.messages.update(created.id, { status: 'erro' });
         }

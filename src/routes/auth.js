@@ -15,6 +15,10 @@ const {
   COOKIE_NAME,
   getAuthDeps,
   extractBearerToken,
+  getLocalAdminCredentials,
+  verifyLocalAdminCredentials,
+  buildLocalAdminUser,
+  createLocalSessionToken,
 } = require('../middleware/auth');
 
 function normalizeEmail(email) {
@@ -50,13 +54,65 @@ function getFirebaseWebClientConfig(env = process.env) {
 router.get('/firebase-config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const config = getFirebaseWebClientConfig(process.env);
+  const localCreds = getLocalAdminCredentials(process.env);
   if (!config) {
     return res.status(503).json({
       error: 'firebase_web_nao_configurado',
-      message: 'Configuração pública do Firebase Web ausente no .env (defina FIREBASE_WEB_API_KEY, FIREBASE_WEB_AUTH_DOMAIN, FIREBASE_WEB_PROJECT_ID e FIREBASE_WEB_APP_ID).',
+      local_login_enabled: localCreds.enabled,
+      message: 'Configuração pública do Firebase Web ausente no .env (use o login local admin para anexar seu Firebase).',
     });
   }
-  return res.json({ error: null, config });
+  return res.json({ error: null, config, local_login_enabled: localCreds.enabled });
+});
+
+// POST /api/auth/local-login — login local administrativo (independente do Firebase Auth/Firestore)
+router.post('/local-login', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const identifier = String(body.usuario || body.email || '').trim();
+  const password = String(body.senha || body.password || '');
+  const creds = getLocalAdminCredentials(process.env);
+
+  if (!creds.enabled) {
+    return res.status(403).json({
+      error: 'login_local_desativado',
+      message: 'O login local administrativo está desativado neste servidor.',
+    });
+  }
+  if (!identifier || !password) {
+    return res.status(400).json({
+      error: 'dados_incompletos',
+      message: 'Informe usuário e senha.',
+    });
+  }
+  if (!verifyLocalAdminCredentials(identifier, password, process.env)) {
+    return res.status(401).json({
+      error: 'credenciais_invalidas',
+      message: 'Usuário ou senha local incorretos.',
+    });
+  }
+
+  const user = buildLocalAdminUser(creds.username);
+  const token = createLocalSessionToken(user, { expiresInMs: SESSION_EXPIRES_MS, env: process.env });
+  setSessionCookie(res, token);
+
+  return res.json({
+    error: null,
+    local: true,
+    user: {
+      id: user.id,
+      uid: user.uid,
+      nome: user.nome,
+      email: user.email,
+      cargo: user.cargo_nome,
+      cargo_nome: user.cargo_nome,
+      cargoNivel: user.cargo_nivel,
+      cargo_nivel: user.cargo_nivel,
+      departamentoId: user.departamento_id,
+      departamento_id: user.departamento_id,
+      is_local_admin: true,
+    },
+    deveTrocarSenha: false,
+  });
 });
 
 // POST /api/auth/login (fluxo legado desativado — direciona para Firebase Auth)
@@ -140,6 +196,13 @@ router.post('/session', async (req, res) => {
     });
   } catch (err) {
     console.error('[auth] Erro ao criar sessão:', err);
+    const errMsg = err && err.message ? String(err.message) : '';
+    if ((err && err.code === 8) || errMsg.includes('RESOURCE_EXHAUSTED') || errMsg.includes('Quota exceeded')) {
+      return res.status(503).json({
+        error: 'firestore_quota_exceeded',
+        message: 'Limite diário do Cloud Firestore atingido (Quota exceeded). Aguarde a renovação da cota ou ative o plano Blaze no Firebase Console.',
+      });
+    }
     return res.status(500).json({
       error: 'erro_interno',
       message: 'Erro ao criar sessão',
@@ -177,7 +240,14 @@ router.post('/logout', async (req, res) => {
 
 // GET /api/auth/me
 router.get('/me', authenticate, (req, res) => {
-  return res.json({ error: null, user: req.user });
+  const firebaseAdmin = require('../firebase-admin');
+  const fbStatus = firebaseAdmin.isFirebaseConfigured();
+  return res.json({
+    error: null,
+    user: req.user,
+    firebase_configured: Boolean(fbStatus && fbStatus.configured),
+    firebase_project_id: fbStatus && fbStatus.projectId ? fbStatus.projectId : '',
+  });
 });
 
 module.exports = router;

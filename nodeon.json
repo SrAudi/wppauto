@@ -1,0 +1,15 @@
+{
+  "watch": ["src"],
+  "ext": "js,json",
+  "ignore": [
+    "src/client/firebase-init.js",
+    "data/**",
+    "public/**",
+    "uploads/**",
+    "logs/**",
+    "node_modules/**",
+    "**/*.log"
+  ],
+  "delay": 1000,
+  "signal": "SIGTERM"
+}

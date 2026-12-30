@@ -763,14 +763,17 @@ test('departments CRUD uses string IDs and blocks delete when countUsers > 0', a
   });
 });
 
-test('roles route lists roles asynchronously without exposing permissions array', async () => {
+test('roles route lists roles asynchronously with RBAC metadata and handles DB failure', async () => {
   createMockEnv();
   await withServer(async (baseUrl) => {
     const res = await request(baseUrl, '/api/roles', { token: 'uid_agent' });
     assert.equal(res.status, 200);
     assert.equal(res.json.error, null);
     assert.equal(res.json.roles.length, 3);
-    assert.deepEqual(Object.keys(res.json.roles[0]).sort(), ['descricao', 'id', 'nivel', 'nome']);
+    assert.deepEqual(
+      Object.keys(res.json.roles[0]).sort(),
+      ['descricao', 'id', 'is_system', 'nivel', 'nome', 'permissions', 'permissions_count'],
+    );
   });
 
   createMockEnv({

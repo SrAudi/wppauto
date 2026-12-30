@@ -16,7 +16,7 @@ const { spawnSync } = require('node:child_process');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const TARGET_DIRS = ['src', 'public/js', 'scripts', 'tests'];
-const TARGET_HTML_FILES = ['public/login.html', 'public/app.html'];
+const TARGET_HTML_FILES = ['public/login.html', 'public/app.html', 'public/mobile.html'];
 const ESM_FILES = new Set(['src/client/firebase-init.js']);
 
 function toPosixRelative(filePath) {

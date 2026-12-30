@@ -63,8 +63,16 @@ echo.
 
 start "" /b powershell -NoProfile -WindowStyle Hidden -Command "for ($i = 0; $i -lt 30; $i++) { try { $r = Invoke-RestMethod -Uri 'http://localhost:3000/api/health' -TimeoutSec 2; if ($r.ok) { Start-Process msedge 'http://localhost:3000' -ErrorAction SilentlyContinue; if (-not $?) { Start-Process 'http://localhost:3000' }; break } } catch {} Start-Sleep -Milliseconds 600 }"
 
+:run_server
+set "WPP_SUPERVISED=1"
 node src/server.js
 set "EXIT_CODE=%ERRORLEVEL%"
+if "%EXIT_CODE%"=="75" (
+  echo.
+  echo [UPDATE] Atualizacao aplicada com sucesso! Reiniciando servidor em 2 segundos...
+  timeout /t 2 /nobreak >nul
+  goto run_server
+)
 
 echo.
 if not "%EXIT_CODE%"=="0" (

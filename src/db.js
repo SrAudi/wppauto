@@ -28,10 +28,14 @@ const COLLECTIONS = [
   'automations',
   'automation_settings',
   'automation_logs',
+  'agent_evaluations',
 ];
 
 const DEFAULT_DEPARTMENT_ID = 'atendimento';
-const CACHE_TTL_MS = 60 * 1000;
+const CACHE_TTL_MS = 5 * 60 * 1000;          // 5 min: roles, departments, users, channel_configs, automation_settings, dashboard
+const SHORT_CACHE_TTL_MS = 2 * 60 * 1000;    // 2 min: contacts, automations, quick_replies, messages LRU
+const CONV_LIST_CACHE_TTL_MS = 30 * 1000;    // 30s: listagem de conversas (absorve F5 e rajadas)
+const MAX_MESSAGES_CACHE_CONVS = 25;         // LRU máximo de conversas em cache
 const MAX_BATCH_OPS = 400;
 
 const defaultPermissions = [
@@ -70,6 +74,9 @@ const defaultPermissions = [
   { codigo: 'automations.manage', descricao: 'Gerenciar automações e horários', modulo: 'automacoes' },
   { codigo: 'ai.use', descricao: 'Usar Copiloto IA Humanizada no chat', modulo: 'ia' },
   { codigo: 'ai.manage', descricao: 'Configurar IA Humanizada (Gemini Flash)', modulo: 'ia' },
+  { codigo: 'reputation.view', descricao: 'Ver reputação e desempenho da equipe', modulo: 'reputacao' },
+  { codigo: 'reputation.manage', descricao: 'Configurar reputação IA e alertas de espera (SLA)', modulo: 'reputacao' },
+  { codigo: 'system.update', descricao: 'Gerenciar atualizações do sistema via GitHub', modulo: 'sistema' },
 ];
 
 const supervisorPerms = [
@@ -77,6 +84,7 @@ const supervisorPerms = [
   'conversations.assign', 'conversations.transfer', 'conversations.close',
   'messages.send', 'messages.view', 'contacts.view', 'contacts.edit',
   'quickreplies.view', 'quickreplies.manage', 'wa.view_status', 'ig.view_status', 'fb.view_status', 'olx.view_status', 'audit.view', 'ai.use',
+  'reputation.view', 'reputation.manage',
 ];
 
 const atendentePerms = [
@@ -112,6 +120,43 @@ const defaultRoles = [
 
 let injectedDeps = null;
 let rolesCache = null;
+let departmentsCache = null;
+let usersCache = null;
+let contactsCache = null;
+let automationsCache = null;
+let quickRepliesCache = null;
+let conversationsListCache = new Map();
+let messagesByConvCache = new Map();
+let dashboardStatsCache = new Map();
+let channelConfigsCache = new Map();
+let automationSettingsCache = null;
+let evaluationsByUserCache = new Map();
+let quotaStats = { reads: 0, cacheHits: 0, startedAt: Date.now() };
+
+function recordRead(count = 1) {
+  const n = Math.max(0, Number(count) || 0);
+  quotaStats.reads += n;
+}
+
+function recordCacheHit(count = 1) {
+  const n = Math.max(0, Number(count) || 0);
+  quotaStats.cacheHits += n;
+}
+
+function getQuotaStats() {
+  const total = quotaStats.reads + quotaStats.cacheHits;
+  const cacheHitRate = total > 0 ? Math.round((quotaStats.cacheHits / total) * 100) : 0;
+  return {
+    reads: quotaStats.reads,
+    cacheHits: quotaStats.cacheHits,
+    cacheHitRate,
+    startedAt: quotaStats.startedAt,
+  };
+}
+
+function resetQuotaStats() {
+  quotaStats = { reads: 0, cacheHits: 0, startedAt: Date.now() };
+}
 
 function setDepsForTest(deps) {
   if (!deps) {
@@ -158,10 +203,29 @@ function col(name) {
 
 function clearCache() {
   rolesCache = null;
+  departmentsCache = null;
+  usersCache = null;
+  contactsCache = null;
+  automationsCache = null;
+  quickRepliesCache = null;
+  conversationsListCache = new Map();
+  messagesByConvCache = new Map();
+  dashboardStatsCache = new Map();
+  channelConfigsCache = new Map();
+  automationSettingsCache = null;
+  evaluationsByUserCache = new Map();
 }
 
-function isCacheFresh(entry) {
-  return Boolean(entry && (Date.now() - entry.loadedAt) < CACHE_TTL_MS);
+function isCacheFresh(entry, ttlMs = CACHE_TTL_MS) {
+  return Boolean(entry && (Date.now() - entry.loadedAt) < ttlMs);
+}
+
+function invalidateConversationCaches(convId = null) {
+  conversationsListCache.clear();
+  dashboardStatsCache.clear();
+  if (convId != null && convId !== '') {
+    messagesByConvCache.delete(String(convId));
+  }
 }
 
 function docToObject(doc) {
@@ -373,6 +437,7 @@ function formatMessage(id, raw, usuarioNome = null) {
 async function loadRolesMap() {
   if (!isCacheFresh(rolesCache)) {
     const snap = await col('roles').get();
+    recordRead(Math.max(1, snap.docs.length));
     const map = new Map();
     for (const doc of snap.docs) {
       const data = doc.data();
@@ -386,35 +451,83 @@ async function loadRolesMap() {
       });
     }
     rolesCache = { map, loadedAt: Date.now() };
+  } else {
+    recordCacheHit(1);
   }
   return rolesCache.map;
 }
 
 async function loadDepartmentsMap() {
-  const snap = await col('departments').get();
-  const map = new Map();
-  for (const doc of snap.docs) {
-    map.set(doc.id, { id: doc.id, ...doc.data() });
+  if (!isCacheFresh(departmentsCache)) {
+    const snap = await col('departments').get();
+    recordRead(Math.max(1, snap.docs.length));
+    const map = new Map();
+    for (const doc of snap.docs) {
+      map.set(doc.id, { id: doc.id, ...doc.data() });
+    }
+    departmentsCache = { map, loadedAt: Date.now() };
+  } else {
+    recordCacheHit(1);
   }
-  return map;
+  return departmentsCache.map;
 }
 
 async function loadUsersMap() {
-  const snap = await col('users').get();
-  const map = new Map();
-  for (const doc of snap.docs) {
-    map.set(doc.id, sanitizeUserDoc(doc.id, doc.data()));
+  if (!isCacheFresh(usersCache)) {
+    const snap = await col('users').get();
+    recordRead(Math.max(1, snap.docs.length));
+    const map = new Map();
+    for (const doc of snap.docs) {
+      map.set(doc.id, sanitizeUserDoc(doc.id, doc.data()));
+    }
+    usersCache = { map, loadedAt: Date.now() };
+  } else {
+    recordCacheHit(1);
   }
-  return map;
+  return usersCache.map;
 }
 
 async function loadContactsMap() {
-  const snap = await col('contacts').get();
-  const map = new Map();
-  for (const doc of snap.docs) {
-    map.set(doc.id, { id: doc.id, ...doc.data() });
+  if (!isCacheFresh(contactsCache, SHORT_CACHE_TTL_MS)) {
+    const snap = await col('contacts').get();
+    recordRead(Math.max(1, snap.docs.length));
+    const map = new Map();
+    for (const doc of snap.docs) {
+      map.set(doc.id, { id: doc.id, ...doc.data() });
+    }
+    contactsCache = { map, loadedAt: Date.now() };
+  } else {
+    recordCacheHit(1);
   }
-  return map;
+  return contactsCache.map;
+}
+
+const SYSTEM_ROLE_IDS = new Set(['admin', 'supervisor', 'atendente']);
+const ADMIN_PROTECTED_PERMS = ['users.view', 'users.create', 'users.edit', 'users.delete', 'roles.view', 'roles.manage', 'system.update'];
+const VALID_PERM_CODES = new Set(defaultPermissions.map((p) => p.codigo));
+
+function sanitizePermissionsList(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of list) {
+    const code = String(item || '').trim();
+    if (!code || !VALID_PERM_CODES.has(code) || seen.has(code)) continue;
+    seen.add(code);
+    out.push(code);
+  }
+  return out;
+}
+
+function slugifyRoleId(nome) {
+  const base = String(nome || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+  return base || `cargo_${Date.now().toString(36)}`;
 }
 
 const roles = {
@@ -437,6 +550,234 @@ const roles = {
   async getPermissions(roleId) {
     const role = await roles.getById(roleId);
     return role ? [...role.permissions] : [];
+  },
+
+  listPermissionsCatalog() {
+    return defaultPermissions.map((p) => ({ ...p }));
+  },
+
+  isSystemRole(id) {
+    return SYSTEM_ROLE_IDS.has(String(id || ''));
+  },
+
+  async create({ id, nome, descricao = '', nivel = 1, permissions = [] } = {}) {
+    const cleanNome = String(nome || '').trim();
+    if (!cleanNome) throw new Error('Nome do cargo é obrigatório');
+    const cleanNivel = Math.max(1, Math.min(3, Math.floor(Number(nivel) || 1)));
+    const map = await loadRolesMap();
+    let roleId = id ? slugifyRoleId(id) : slugifyRoleId(cleanNome);
+    if (map.has(roleId)) {
+      roleId = `${roleId}_${crypto.randomBytes(2).toString('hex')}`;
+    }
+    const cleanPerms = sanitizePermissionsList(permissions);
+    const payload = {
+      nome: cleanNome,
+      descricao: String(descricao || '').trim() || null,
+      nivel: cleanNivel,
+      permissions: cleanPerms,
+      is_system: false,
+      criado_em: Date.now(),
+    };
+    await col('roles').doc(roleId).set(payload);
+    rolesCache = null;
+    return cloneRole({ id: roleId, ...payload });
+  },
+
+  async update(id, { nome, descricao, nivel, permissions } = {}) {
+    const roleId = String(id || '').trim();
+    if (!roleId) return null;
+    const ref = col('roles').doc(roleId);
+    const snap = await ref.get();
+    if (!snap.exists) return null;
+    const current = snap.data() || {};
+    const patch = {};
+    if (nome !== undefined) {
+      const cleanNome = String(nome || '').trim();
+      if (cleanNome) patch.nome = cleanNome;
+    }
+    if (descricao !== undefined) {
+      patch.descricao = String(descricao || '').trim() || null;
+    }
+    if (nivel !== undefined && roleId !== 'admin') {
+      patch.nivel = Math.max(1, Math.min(3, Math.floor(Number(nivel) || 1)));
+    }
+    if (permissions !== undefined) {
+      const cleanPerms = sanitizePermissionsList(permissions);
+      if (roleId === 'admin') {
+        const merged = new Set([...cleanPerms, ...ADMIN_PROTECTED_PERMS]);
+        patch.permissions = Array.from(merged);
+      } else {
+        patch.permissions = cleanPerms;
+      }
+    }
+    patch.atualizado_em = Date.now();
+    await ref.update(patch);
+    rolesCache = null;
+    return cloneRole({ id: roleId, ...current, ...patch });
+  },
+
+  async remove(id) {
+    const roleId = String(id || '').trim();
+    if (!roleId || SYSTEM_ROLE_IDS.has(roleId)) return false;
+    await col('roles').doc(roleId).delete();
+    rolesCache = null;
+    return true;
+  },
+
+  async countUsers(id) {
+    const snap = await col('users').where('cargo_id', '==', String(id)).get();
+    recordRead(snap.docs.length || 1);
+    return typeof snap.size === 'number' ? snap.size : snap.docs.length;
+  },
+};
+
+const agentEvaluations = {
+  async hasForConversation(conversationId) {
+    if (!conversationId) return false;
+    const snap = await col('agent_evaluations')
+      .where('conversation_id', '==', String(conversationId))
+      .limit(1)
+      .get();
+    recordRead(snap.docs.length || 1);
+    return snap.docs.length > 0;
+  },
+
+  async recordEvaluationAndAggregate({ evaluation, userId }) {
+    const uid = String(userId || '').trim();
+    if (!uid || !evaluation) return null;
+
+    const now = Number(evaluation.evaluated_at) || Date.now();
+    const evalId = `ev_${now.toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+    const clampScore = (v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+
+    const score = clampScore(evaluation.score);
+    const cordialidade = clampScore(evaluation.cordialidade !== undefined ? evaluation.cordialidade : score);
+    const clareza = clampScore(evaluation.clareza !== undefined ? evaluation.clareza : score);
+    const resolucao = clampScore(evaluation.resolucao !== undefined ? evaluation.resolucao : score);
+    const agilidade = clampScore(evaluation.agilidade !== undefined ? evaluation.agilidade : score);
+    const alertaConduta = Boolean(evaluation.alerta_conduta);
+    const slaBreached = Boolean(evaluation.sla_breached);
+
+    const evalDoc = {
+      conversation_id: String(evaluation.conversation_id || ''),
+      user_id: uid,
+      user_nome: String(evaluation.user_nome || '').slice(0, 80),
+      contact_name: String(evaluation.contact_name || '').slice(0, 80),
+      channel: normalizeChannel(evaluation.channel),
+      departamento_id: evaluation.departamento_id ? String(evaluation.departamento_id) : null,
+      score,
+      cordialidade,
+      clareza,
+      resolucao,
+      agilidade,
+      classificacao: String(evaluation.classificacao || (score >= 85 ? 'excelente' : (score >= 70 ? 'bom' : (score >= 50 ? 'atencao' : 'critico')))),
+      resumo: String(evaluation.resumo || '').slice(0, 220),
+      pontos_fortes: Array.isArray(evaluation.pontos_fortes) ? evaluation.pontos_fortes.slice(0, 3).map((s) => String(s).slice(0, 60)) : [],
+      pontos_melhoria: Array.isArray(evaluation.pontos_melhoria) ? evaluation.pontos_melhoria.slice(0, 3).map((s) => String(s).slice(0, 60)) : [],
+      alerta_conduta: alertaConduta,
+      alerta_motivo: alertaConduta ? String(evaluation.alerta_motivo || '').slice(0, 160) : null,
+      source: evaluation.source === 'ai' ? 'ai' : 'deterministic',
+      first_response_sec: Number.isFinite(Number(evaluation.first_response_sec)) ? Math.max(0, Math.round(Number(evaluation.first_response_sec))) : null,
+      duration_min: Number.isFinite(Number(evaluation.duration_min)) ? Math.max(0, Math.round(Number(evaluation.duration_min))) : null,
+      sla_breached: slaBreached,
+      evaluated_at: now,
+    };
+
+    // Reaproveita o usuário do cache (se disponível) ou lê 1 doc para atualizar o resumo pré-agregado
+    let currentRep = null;
+    if (usersCache && usersCache.expiresAt > Date.now() && usersCache.map && usersCache.map.has(uid)) {
+      const cachedUser = usersCache.map.get(uid);
+      currentRep = (cachedUser && cachedUser.reputation) || null;
+      recordCacheHit(1);
+    } else {
+      const uSnap = await col('users').doc(uid).get();
+      recordRead(1);
+      if (uSnap.exists) {
+        currentRep = (uSnap.data() && uSnap.data().reputation) || null;
+      }
+    }
+
+    const prev = (currentRep && typeof currentRep === 'object') ? currentRep : {};
+    const total = (Number(prev.total_avaliacoes) || 0) + 1;
+    const somaScores = (Number(prev.soma_scores) || 0) + score;
+    const somaCord = (Number(prev.soma_cordialidade) || 0) + cordialidade;
+    const somaClar = (Number(prev.soma_clareza) || 0) + clareza;
+    const somaRes = (Number(prev.soma_resolucao) || 0) + resolucao;
+    const somaAgil = (Number(prev.soma_agilidade) || 0) + agilidade;
+
+    const nextRep = {
+      score_medio: Math.round(somaScores / total),
+      media_cordialidade: Math.round(somaCord / total),
+      media_clareza: Math.round(somaClar / total),
+      media_resolucao: Math.round(somaRes / total),
+      media_agilidade: Math.round(somaAgil / total),
+      total_avaliacoes: total,
+      soma_scores: somaScores,
+      soma_cordialidade: somaCord,
+      soma_clareza: somaClar,
+      soma_resolucao: somaRes,
+      soma_agilidade: somaAgil,
+      alertas_conduta: (Number(prev.alertas_conduta) || 0) + (alertaConduta ? 1 : 0),
+      sla_estouros: (Number(prev.sla_estouros) || 0) + (slaBreached ? 1 : 0),
+      ultimo_resumo: evalDoc.resumo,
+      ultima_classificacao: evalDoc.classificacao,
+      ultima_avaliacao_em: now,
+    };
+
+    // 1 único batch com apenas 2 escritas (avaliação + resumo no usuário)
+    const batch = getFirestore().batch();
+    batch.set(col('agent_evaluations').doc(evalId), evalDoc);
+    const userRef = col('users').doc(uid);
+    if (typeof batch.update === 'function') {
+      try {
+        batch.set(userRef, { reputation: nextRep }, { merge: true });
+      } catch (e) {
+        batch.update(userRef, { reputation: nextRep });
+      }
+    } else {
+      batch.set(userRef, { reputation: nextRep }, { merge: true });
+    }
+    await batch.commit();
+
+    evaluationsByUserCache.delete(uid);
+    usersCache = null;
+
+    return { id: evalId, ...evalDoc, reputation: nextRep };
+  },
+
+  async listByUser(userId, { limit = 25 } = {}) {
+    const uid = String(userId || '').trim();
+    if (!uid) return [];
+    const lim = Math.max(1, Math.min(100, Number(limit) || 25));
+    const now = Date.now();
+    const cached = evaluationsByUserCache.get(uid);
+    if (cached && cached.expiresAt > now) {
+      recordCacheHit(1);
+      return cached.list.slice(0, lim);
+    }
+
+    const snap = await col('agent_evaluations').where('user_id', '==', uid).get();
+    recordRead(snap.docs.length || 1);
+    const list = snap.docs
+      .map(docToObject)
+      .sort((a, b) => (Number(b.evaluated_at) || 0) - (Number(a.evaluated_at) || 0));
+
+    if (evaluationsByUserCache.size >= 25) {
+      const oldestKey = evaluationsByUserCache.keys().next().value;
+      if (oldestKey) evaluationsByUserCache.delete(oldestKey);
+    }
+    evaluationsByUserCache.set(uid, { list, expiresAt: now + 3 * 60 * 1000 });
+    return list.slice(0, lim);
+  },
+
+  async listRecentAlerts({ limit = 20 } = {}) {
+    const lim = Math.max(1, Math.min(50, Number(limit) || 20));
+    const snap = await col('agent_evaluations').where('alerta_conduta', '==', true).get();
+    recordRead(snap.docs.length || 1);
+    return snap.docs
+      .map(docToObject)
+      .sort((a, b) => (Number(b.evaluated_at) || 0) - (Number(a.evaluated_at) || 0))
+      .slice(0, lim);
   },
 };
 
@@ -470,6 +811,7 @@ const departments = {
       criado_em: Date.now(),
     };
     const ref = await col('departments').add(payload);
+    departmentsCache = null;
     return { id: ref.id, ...payload };
   },
 
@@ -482,12 +824,14 @@ const departments = {
     if (descricao !== undefined) patch.descricao = descricao || null;
     if (Object.keys(patch).length > 0) {
       await ref.update(patch);
+      departmentsCache = null;
     }
     return { id: snap.id, ...snap.data(), ...patch };
   },
 
   async remove(id) {
     await col('departments').doc(String(id)).delete();
+    departmentsCache = null;
     return true;
   },
 
@@ -518,13 +862,24 @@ const users = {
 
   async getByIdWithRelations(id) {
     if (id === null || id === undefined || id === '') return null;
+    const key = String(id);
+    if (isCacheFresh(usersCache) && usersCache.map.has(key)) {
+      recordCacheHit(1);
+      const [rolesMap, deptsMap] = await Promise.all([loadRolesMap(), loadDepartmentsMap()]);
+      return formatUserWithRelations(key, usersCache.map.get(key), rolesMap, deptsMap);
+    }
     const [snap, rolesMap, deptsMap] = await Promise.all([
-      col('users').doc(String(id)).get(),
+      col('users').doc(key).get(),
       loadRolesMap(),
       loadDepartmentsMap(),
     ]);
+    recordRead(1);
     if (!snap.exists) return null;
-    return formatUserWithRelations(snap.id, snap.data(), rolesMap, deptsMap);
+    const raw = snap.data();
+    if (isCacheFresh(usersCache)) {
+      usersCache.map.set(snap.id, sanitizeUserDoc(snap.id, raw));
+    }
+    return formatUserWithRelations(snap.id, raw, rolesMap, deptsMap);
   },
 
   async getByEmail(email) {
@@ -549,6 +904,7 @@ const users = {
       atualizado_em: data.atualizado_em ?? now,
     };
     await col('users').doc(docId).set(payload);
+    usersCache = null;
     return sanitizeUserDoc(docId, payload);
   },
 
@@ -564,6 +920,7 @@ const users = {
     if (fields.ativo !== undefined) patch.ativo = Boolean(fields.ativo);
     patch.atualizado_em = Date.now();
     await ref.update(patch);
+    usersCache = null;
     return sanitizeUserDoc(snap.id, { ...snap.data(), ...patch });
   },
 };
@@ -675,6 +1032,8 @@ const contacts = {
       atualizado_em: data.atualizado_em ?? now,
     };
     const ref = await col('contacts').add(payload);
+    contactsCache = null;
+    conversationsListCache.clear();
     return { id: ref.id, ...payload };
   },
 
@@ -716,17 +1075,28 @@ const contacts = {
     if (fields.criado_em !== undefined) patch.criado_em = fields.criado_em;
     patch.atualizado_em = fields.atualizado_em ?? Date.now();
     await ref.update(patch);
+    contactsCache = null;
+    conversationsListCache.clear();
     return { id: snap.id, ...snap.data(), ...patch };
   },
 };
 
 const conversations = {
   async listWithRelations({ status, departamento, channel } = {}) {
+    const cacheKey = `${status || ''}|${departamento || ''}|${channel || ''}`;
+    const cached = conversationsListCache.get(cacheKey);
+    if (isCacheFresh(cached, CONV_LIST_CACHE_TTL_MS)) {
+      recordCacheHit(1);
+      return clonePlainValue(cached.items);
+    }
+
     let query = col('conversations');
     if (departamento) {
       query = query.where('departamento_id', '==', String(departamento));
     } else if (status && String(status) === 'resolvida') {
       query = query.where('status', '==', 'resolvida');
+    } else if (channel) {
+      query = query.where('channel', '==', normalizeChannel(channel));
     }
 
     const [snap, deptsMap, contactsMap, usersMap] = await Promise.all([
@@ -735,6 +1105,7 @@ const conversations = {
       loadContactsMap(),
       loadUsersMap(),
     ]);
+    recordRead(Math.max(1, snap.docs.length));
 
     const items = snap.docs.map(docToObject);
     let formatted = items.map((c) => formatConversationWithRelations(c, deptsMap, contactsMap, usersMap));
@@ -747,7 +1118,9 @@ const conversations = {
       formatted = formatted.filter((c) => normalizeChannel(c.channel) === targetChannel);
     }
 
-    return formatted.sort((a, b) => (Number(b.ultimo_atendimento_em || 0) - Number(a.ultimo_atendimento_em || 0)));
+    const sorted = formatted.sort((a, b) => (Number(b.ultimo_atendimento_em || 0) - Number(a.ultimo_atendimento_em || 0)));
+    conversationsListCache.set(cacheKey, { items: clonePlainValue(sorted), loadedAt: Date.now() });
+    return sorted;
   },
 
   async listActiveAutoReply() {
@@ -889,6 +1262,7 @@ const conversations = {
       fechado_em: data.fechado_em ?? null,
     };
     const ref = await col('conversations').add(payload);
+    invalidateConversationCaches();
     return { id: ref.id, ...payload };
   },
 
@@ -922,6 +1296,7 @@ const conversations = {
     if (fields.fechado_em !== undefined) patch.fechado_em = fields.fechado_em;
     if (Object.keys(patch).length > 0) {
       await ref.update(patch);
+      invalidateConversationCaches();
     }
     return { id: snap.id, ...snap.data(), ...patch };
   },
@@ -965,6 +1340,7 @@ const conversations = {
         action: resolvedAction,
         criado_em: now,
       });
+      invalidateConversationCaches();
       return { id: convSnap.id, ...before, ...updates };
     });
   },
@@ -1014,6 +1390,7 @@ const conversations = {
       }
       await batch.commit();
     }
+    invalidateConversationCaches(convId);
 
     return {
       deleted: true,
@@ -1050,15 +1427,36 @@ const conversations = {
 const messages = {
   async listByConversationWithUsers(conversationId) {
     if (conversationId === null || conversationId === undefined || conversationId === '') return [];
+    const convKey = String(conversationId);
+    const cached = messagesByConvCache.get(convKey);
+    if (isCacheFresh(cached, SHORT_CACHE_TTL_MS)) {
+      recordCacheHit(1);
+      const usersMap = await loadUsersMap();
+      return cached.docs
+        .map((d) => {
+          const user = d.user_id != null ? usersMap.get(String(d.user_id)) : null;
+          return formatMessage(d.id, d, user ? user.nome : null);
+        })
+        .sort((a, b) => (Number(a.criado_em || 0) - Number(b.criado_em || 0)));
+    }
+
     const [snap, usersMap] = await Promise.all([
-      col('messages').where('conversation_id', '==', String(conversationId)).get(),
+      col('messages').where('conversation_id', '==', convKey).get(),
       loadUsersMap(),
     ]);
-    return snap.docs
-      .map((doc) => {
-        const data = doc.data();
+    recordRead(Math.max(1, snap.docs.length));
+
+    const rawDocs = snap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    if (messagesByConvCache.size >= MAX_MESSAGES_CACHE_CONVS) {
+      const oldestKey = messagesByConvCache.keys().next().value;
+      if (oldestKey !== undefined) messagesByConvCache.delete(oldestKey);
+    }
+    messagesByConvCache.set(convKey, { docs: clonePlainValue(rawDocs), loadedAt: Date.now() });
+
+    return rawDocs
+      .map((data) => {
         const user = data.user_id != null ? usersMap.get(String(data.user_id)) : null;
-        return formatMessage(doc.id, data, user ? user.nome : null);
+        return formatMessage(data.id, data, user ? user.nome : null);
       })
       .sort((a, b) => (Number(a.criado_em || 0) - Number(b.criado_em || 0)));
   },
@@ -1165,6 +1563,7 @@ const messages = {
       criado_em: data.criado_em ?? now,
     };
     const ref = await col('messages').add(payload);
+    invalidateConversationCaches(payload.conversation_id);
     return { id: ref.id, ...payload };
   },
 
@@ -1199,6 +1598,8 @@ const messages = {
     if (fields.criado_em !== undefined) patch.criado_em = fields.criado_em;
     if (Object.keys(patch).length > 0) {
       await ref.update(patch);
+      const prevData = snap.data() || {};
+      invalidateConversationCaches(patch.conversation_id || prevData.conversation_id || null);
     }
     return { id: snap.id, ...snap.data(), ...patch };
   },
@@ -1209,8 +1610,14 @@ const channelConfigs = {
   async get(channelName) {
     const id = String(channelName || '').trim().toLowerCase();
     if (!id) return null;
+    const cached = channelConfigsCache.get(id);
+    if (isCacheFresh(cached)) {
+      return cached.value ? clonePlainValue(cached.value) : null;
+    }
     const snap = await col('channel_configs').doc(id).get();
-    return docToObject(snap);
+    const obj = docToObject(snap);
+    channelConfigsCache.set(id, { value: obj ? clonePlainValue(obj) : null, loadedAt: Date.now() });
+    return obj;
   },
 
   async set(channelName, data = {}) {
@@ -1225,7 +1632,9 @@ const channelConfigs = {
       updated_at: Date.now(),
     };
     await ref.set(next);
-    return { id, ...next };
+    const result = { id, ...next };
+    channelConfigsCache.set(id, { value: clonePlainValue(result), loadedAt: Date.now() });
+    return result;
   },
 };
 
@@ -1274,6 +1683,11 @@ const quickReplies = {
       nome: data.nome,
       texto: data.texto,
       uso_count: Number(data.uso_count ?? 0),
+      audio_path: data.audio_path || null,
+      audio_mime: data.audio_mime || null,
+      audio_duration: data.audio_duration != null ? Number(data.audio_duration) : null,
+      audio_waveform: Array.isArray(data.audio_waveform) ? data.audio_waveform : null,
+      audio_voice: data.audio_voice || null,
       criado_em: data.criado_em ?? Date.now(),
     };
     const ref = await col('quick_replies').add(payload);
@@ -1290,6 +1704,11 @@ const quickReplies = {
     if (fields.nome !== undefined) patch.nome = fields.nome;
     if (fields.texto !== undefined) patch.texto = fields.texto;
     if (fields.uso_count !== undefined) patch.uso_count = Number(fields.uso_count);
+    if (fields.audio_path !== undefined) patch.audio_path = fields.audio_path || null;
+    if (fields.audio_mime !== undefined) patch.audio_mime = fields.audio_mime || null;
+    if (fields.audio_duration !== undefined) patch.audio_duration = fields.audio_duration != null ? Number(fields.audio_duration) : null;
+    if (fields.audio_waveform !== undefined) patch.audio_waveform = Array.isArray(fields.audio_waveform) ? fields.audio_waveform : null;
+    if (fields.audio_voice !== undefined) patch.audio_voice = fields.audio_voice || null;
     if (Object.keys(patch).length > 0) {
       await ref.update(patch);
     }
@@ -1365,8 +1784,13 @@ function mergeAutomationSettings(raw) {
 
 const automations = {
   async list() {
+    if (isCacheFresh(automationsCache, SHORT_CACHE_TTL_MS)) {
+      recordCacheHit(1);
+      return clonePlainValue(automationsCache.items);
+    }
     const snap = await col('automations').get();
-    return snap.docs
+    recordRead(Math.max(1, snap.docs.length));
+    const items = snap.docs
       .map(docToObject)
       .sort((a, b) => {
         const pa = Number(a.prioridade ?? 100);
@@ -1374,6 +1798,8 @@ const automations = {
         if (pa !== pb) return pa - pb;
         return Number(a.criado_em || 0) - Number(b.criado_em || 0);
       });
+    automationsCache = { items: clonePlainValue(items), loadedAt: Date.now() };
+    return items;
   },
 
   async getById(id) {
@@ -1397,6 +1823,7 @@ const automations = {
       atualizado_em: data.atualizado_em ?? now,
     };
     const ref = await col('automations').add(payload);
+    automationsCache = null;
     return { id: ref.id, ...payload };
   },
 
@@ -1415,11 +1842,13 @@ const automations = {
     if (fields.parar_fluxo !== undefined) patch.parar_fluxo = Boolean(fields.parar_fluxo);
     patch.atualizado_em = Date.now();
     await ref.update(patch);
+    automationsCache = null;
     return { id: snap.id, ...snap.data(), ...patch };
   },
 
   async remove(id) {
     await col('automations').doc(String(id)).delete();
+    automationsCache = null;
     return true;
   },
 
@@ -1438,6 +1867,7 @@ const automations = {
       });
       await batch.commit();
     }
+    automationsCache = null;
     return automations.list();
   },
 };
@@ -1448,12 +1878,17 @@ const automationSettings = {
   },
 
   async get() {
+    if (isCacheFresh(automationSettingsCache)) {
+      return clonePlainValue(automationSettingsCache.value);
+    }
     const snap = await col('automation_settings').doc('global').get();
-    if (!snap.exists) return mergeAutomationSettings(null);
-    return mergeAutomationSettings(snap.data());
+    const merged = snap.exists ? mergeAutomationSettings(snap.data()) : mergeAutomationSettings(null);
+    automationSettingsCache = { value: clonePlainValue(merged), loadedAt: Date.now() };
+    return merged;
   },
 
   async save(data = {}) {
+    automationSettingsCache = null;
     const existing = await automationSettings.get();
     const merged = mergeAutomationSettings({
       ...existing,
@@ -1466,6 +1901,7 @@ const automationSettings = {
     const toStore = { ...merged };
     delete toStore.id;
     await col('automation_settings').doc('global').set(toStore);
+    automationSettingsCache = { value: clonePlainValue(merged), loadedAt: Date.now() };
     return merged;
   },
 };
@@ -1568,26 +2004,54 @@ const auditLogs = {
 
 const stats = {
   async getDashboardStats({ period = 'all', now = Date.now() } = {}) {
-    const [convsSnap, msgsSnap, usersSnap, deptsSnap, histSnap, autoLogsSnap] = await Promise.all([
-      col('conversations').get(),
-      col('messages').get(),
-      col('users').get(),
-      col('departments').get(),
-      col('conversation_assignment_history').get(),
-      col('automation_logs').get(),
-    ]);
+    const periodKey = String(period || 'all');
+    const cached = dashboardStatsCache.get(periodKey);
+    if (isCacheFresh(cached, CACHE_TTL_MS)) {
+      recordCacheHit(1);
+      return clonePlainValue(cached.value);
+    }
 
-    return computeDashboardMetrics({
+    // Economia de leituras Spark: para períodos finitos (today/7d/30d), filtra mensagens e logs por criado_em >= startMs (1 where simples, zero índice composto)
+    let periodStartMs = 0;
+    if (periodKey === 'today') periodStartMs = now - (2 * 24 * 60 * 60 * 1000);
+    else if (periodKey === '7d') periodStartMs = now - (8 * 24 * 60 * 60 * 1000);
+    else if (periodKey === '30d') periodStartMs = now - (31 * 24 * 60 * 60 * 1000);
+
+    const msgsQuery = periodStartMs > 0
+      ? col('messages').where('criado_em', '>=', periodStartMs)
+      : col('messages');
+    const autoLogsQuery = periodStartMs > 0
+      ? col('automation_logs').where('criado_em', '>=', periodStartMs)
+      : col('automation_logs');
+
+    const [convsSnap, msgsSnap, usersMap, deptsMap, histSnap, autoLogsSnap] = await Promise.all([
+      col('conversations').get(),
+      msgsQuery.get(),
+      loadUsersMap(),
+      loadDepartmentsMap(),
+      col('conversation_assignment_history').get(),
+      autoLogsQuery.get(),
+    ]);
+    recordRead(
+      Math.max(1, convsSnap.docs.length)
+      + Math.max(1, msgsSnap.docs.length)
+      + Math.max(1, histSnap.docs.length)
+      + Math.max(1, autoLogsSnap.docs.length)
+    );
+
+    const result = computeDashboardMetrics({
       conversations: convsSnap.docs.map(docToObject),
       messages: msgsSnap.docs.map(docToObject),
-      users: usersSnap.docs.map(docToObject),
-      departments: deptsSnap.docs.map(docToObject),
+      users: Array.from(usersMap.values()),
+      departments: Array.from(deptsMap.values()),
       assignmentHistory: histSnap.docs.map(docToObject),
       automationLogs: autoLogsSnap.docs.map(docToObject),
       period,
       now,
       resolveEffectiveStatus,
     });
+    dashboardStatsCache.set(periodKey, { value: clonePlainValue(result), loadedAt: Date.now() });
+    return result;
   },
 };
 
@@ -1723,93 +2187,151 @@ const backup = {
 };
 
 async function seedRolesAndPermissions(now) {
-  const rolesSnap = await col('roles').limit(1).get();
-  if (rolesSnap.empty) {
+  const firestore = getFirestore();
+  const created = { roles: 0, permissions: 0, department: false, automation_settings: false };
+  const batchOps = [];
+
+  const [rolesSnap, permsSnap, deptsSnap, autoSettingsSnap] = await Promise.all([
+    col('roles').get(),
+    col('permissions').get(),
+    col('departments').limit(1).get(),
+    col('automation_settings').doc('global').get(),
+  ]);
+
+  const existingRoles = new Map();
+  for (const doc of rolesSnap.docs) {
+    existingRoles.set(doc.id, doc.data() || {});
+  }
+
+  if (existingRoles.size === 0) {
     for (const role of defaultRoles) {
-      const ref = col('roles').doc(role.id);
-      const existing = await ref.get();
-      if (!existing.exists) {
-        await ref.set({
+      batchOps.push({
+        type: 'set',
+        ref: col('roles').doc(role.id),
+        data: {
           nome: role.nome,
           descricao: role.descricao,
           nivel: role.nivel,
           permissions: [...role.permissions],
           criado_em: now,
-        });
-      }
-    }
-  }
-
-  const permsSnap = await col('permissions').limit(1).get();
-  if (permsSnap.empty) {
-    for (const perm of defaultPermissions) {
-      const ref = col('permissions').doc(perm.codigo);
-      const existing = await ref.get();
-      if (!existing.exists) {
-        await ref.set({
-          codigo: perm.codigo,
-          descricao: perm.descricao,
-          modulo: perm.modulo,
-        });
-      }
+        },
+      });
+      created.roles += 1;
     }
   } else {
-    // Migração aditiva idempotente: garante novas permissões em bancos já inicializados
-    for (const perm of defaultPermissions) {
-      const ref = col('permissions').doc(perm.codigo);
-      const existing = await ref.get();
-      if (!existing.exists) {
-        await ref.set({
-          codigo: perm.codigo,
-          descricao: perm.descricao,
-          modulo: perm.modulo,
+    // Migração aditiva idempotente: garante que roles/admin possua todas as permissões padrão
+    const adminData = existingRoles.get('admin');
+    if (adminData) {
+      const currentPerms = Array.isArray(adminData.permissions) ? adminData.permissions : [];
+      const mergedPerms = Array.from(new Set([...currentPerms, ...defaultPermissions.map((p) => p.codigo)]));
+      if (mergedPerms.length !== currentPerms.length) {
+        batchOps.push({
+          type: 'update',
+          ref: col('roles').doc('admin'),
+          data: { permissions: mergedPerms },
         });
       }
     }
-  }
 
-  // Garante que roles/admin possua todas as permissões padrão sem sobrescrever customizações
-  const adminRef = col('roles').doc('admin');
-  const adminSnap = await adminRef.get();
-  if (adminSnap.exists) {
-    const currentPerms = Array.isArray(adminSnap.data().permissions) ? adminSnap.data().permissions : [];
-    const mergedPerms = Array.from(new Set([...currentPerms, ...defaultPermissions.map((p) => p.codigo)]));
-    if (mergedPerms.length !== currentPerms.length) {
-      await adminRef.update({ permissions: mergedPerms });
-    }
-  }
-
-  // Migração aditiva idempotente: garante que roles/supervisor e roles/atendente possuam novas permissões base
-  const roleAdditiveMigrations = [
-    { roleId: 'supervisor', required: ['ig.view_status', 'fb.view_status', 'olx.view_status', 'ai.use'] },
-    { roleId: 'atendente', required: ['contacts.edit', 'ig.view_status', 'fb.view_status', 'olx.view_status', 'ai.use'] },
-  ];
-  for (const mig of roleAdditiveMigrations) {
-    const roleRef = col('roles').doc(mig.roleId);
-    const roleSnap = await roleRef.get();
-    if (roleSnap.exists) {
-      const currentPerms = Array.isArray(roleSnap.data().permissions) ? roleSnap.data().permissions : [];
-      const missing = mig.required.filter((p) => !currentPerms.includes(p));
-      if (missing.length > 0) {
-        const mergedPerms = Array.from(new Set([...currentPerms, ...missing]));
-        await roleRef.update({ permissions: mergedPerms });
-        clearCache();
+    const roleAdditiveMigrations = [
+      { roleId: 'supervisor', required: ['ig.view_status', 'fb.view_status', 'olx.view_status', 'ai.use'] },
+      { roleId: 'atendente', required: ['contacts.edit', 'ig.view_status', 'fb.view_status', 'olx.view_status', 'ai.use'] },
+    ];
+    for (const mig of roleAdditiveMigrations) {
+      const rData = existingRoles.get(mig.roleId);
+      if (rData) {
+        const currentPerms = Array.isArray(rData.permissions) ? rData.permissions : [];
+        const missing = mig.required.filter((p) => !currentPerms.includes(p));
+        if (missing.length > 0) {
+          const mergedPerms = Array.from(new Set([...currentPerms, ...missing]));
+          batchOps.push({
+            type: 'update',
+            ref: col('roles').doc(mig.roleId),
+            data: { permissions: mergedPerms },
+          });
+        }
       }
     }
   }
 
-  const deptsSnap = await col('departments').limit(1).get();
+  const existingPermIds = new Set(permsSnap.docs.map((d) => d.id));
+  for (const perm of defaultPermissions) {
+    if (!existingPermIds.has(perm.codigo)) {
+      batchOps.push({
+        type: 'set',
+        ref: col('permissions').doc(perm.codigo),
+        data: {
+          codigo: perm.codigo,
+          descricao: perm.descricao,
+          modulo: perm.modulo,
+        },
+      });
+      created.permissions += 1;
+    }
+  }
+
   if (deptsSnap.empty) {
-    const ref = col('departments').doc(DEFAULT_DEPARTMENT_ID);
-    const existing = await ref.get();
-    if (!existing.exists) {
-      await ref.set({
+    batchOps.push({
+      type: 'set',
+      ref: col('departments').doc(DEFAULT_DEPARTMENT_ID),
+      data: {
         nome: 'Atendimento',
         descricao: 'Departamento padrão',
         criado_em: now,
-      });
+      },
+    });
+    created.department = true;
+  }
+
+  if (!autoSettingsSnap.exists) {
+    const autoSeed = clonePlainValue(DEFAULT_AUTOMATION_SETTINGS);
+    delete autoSeed.id;
+    autoSeed.atualizado_em = now;
+    batchOps.push({
+      type: 'set',
+      ref: col('automation_settings').doc('global'),
+      data: autoSeed,
+    });
+    created.automation_settings = true;
+  }
+
+  if (batchOps.length > 0) {
+    if (typeof firestore.batch === 'function') {
+      const deferredUpdates = [];
+      for (let i = 0; i < batchOps.length; i += MAX_BATCH_OPS) {
+        const chunk = batchOps.slice(i, i + MAX_BATCH_OPS);
+        const batch = firestore.batch();
+        let hasBatchOps = false;
+        for (const op of chunk) {
+          if (op.type === 'update') {
+            if (typeof batch.update === 'function') {
+              batch.update(op.ref, op.data);
+              hasBatchOps = true;
+            } else {
+              deferredUpdates.push(op);
+            }
+          } else {
+            batch.set(op.ref, op.data);
+            hasBatchOps = true;
+          }
+        }
+        if (hasBatchOps) await batch.commit();
+      }
+      for (const op of deferredUpdates) {
+        await op.ref.update(op.data);
+      }
+    } else {
+      for (const op of batchOps) {
+        if (op.type === 'update') await op.ref.update(op.data);
+        else await op.ref.set(op.data);
+      }
     }
   }
+
+  return {
+    seeded_fresh: existingRoles.size === 0 && existingPermIds.size === 0 && deptsSnap.empty,
+    created,
+  };
 }
 
 async function seedInitialAdmin(now) {
@@ -1823,12 +2345,12 @@ async function seedInitialAdmin(now) {
   const existingUsers = usersSnap.docs.map(docToObject);
   const hasActiveAdmin = existingUsers.some((u) => u.cargo_id === 'admin' && Boolean(u.ativo));
   if (hasActiveAdmin) {
-    return;
+    return { created: false, warning: null };
   }
 
   const emailAlreadyInFirestore = existingUsers.some((u) => normalizeEmail(u.email) === adminEmail);
   if (emailAlreadyInFirestore) {
-    return;
+    return { created: false, warning: null };
   }
 
   const auth = getAuth();
@@ -1836,17 +2358,35 @@ async function seedInitialAdmin(now) {
   try {
     authUser = await auth.getUserByEmail(adminEmail);
   } catch (err) {
-    if (err && err.code === 'auth/user-not-found') {
+    const code = err && err.code ? String(err.code) : '';
+    if (code === 'auth/configuration-not-found' || code === 'auth/operation-not-allowed') {
+      return {
+        created: false,
+        warning: 'Firebase Authentication (E-mail/Senha) ainda não está ativado neste projeto. Ative em Console do Firebase → Authentication → Sign-in method → E-mail/Senha.',
+      };
+    }
+    if (code === 'auth/user-not-found') {
       const adminPassword = configuredPassword || crypto.randomBytes(16).toString('base64url');
       if (!configuredPassword && process.env.NODE_ENV !== 'test') {
-        console.warn('[db] SEED_ADMIN_PASSWORD não definida no .env; senha aleatória temporária gerada para o admin inicial. Redefina a senha deste usuário no Firebase Auth Console (ou defina SEED_ADMIN_PASSWORD no .env antes do primeiro boot).');
+        console.warn('[db] SEED_ADMIN_PASSWORD não definida no .env; senha aleatória temporária gerada para o admin inicial. Use o login local admin@admin.com ou crie seu usuário em Banco de Dados.');
       }
-      authUser = await auth.createUser({
-        email: adminEmail,
-        password: adminPassword,
-        displayName: adminName,
-        disabled: false,
-      });
+      try {
+        authUser = await auth.createUser({
+          email: adminEmail,
+          password: adminPassword,
+          displayName: adminName,
+          disabled: false,
+        });
+      } catch (createErr) {
+        const cCode = createErr && createErr.code ? String(createErr.code) : '';
+        if (cCode === 'auth/configuration-not-found' || cCode === 'auth/operation-not-allowed') {
+          return {
+            created: false,
+            warning: 'Firebase Authentication (E-mail/Senha) ainda não está ativado neste projeto. Ative em Console do Firebase → Authentication → Sign-in method → E-mail/Senha.',
+          };
+        }
+        throw createErr;
+      }
     } else {
       throw err;
     }
@@ -1865,7 +2405,9 @@ async function seedInitialAdmin(now) {
       criado_em: now,
       atualizado_em: now,
     });
+    return { created: true, warning: null };
   }
+  return { created: false, warning: null };
 }
 
 async function init(deps) {
@@ -1873,10 +2415,20 @@ async function init(deps) {
     setDepsForTest(deps);
   }
   const now = Date.now();
-  await seedRolesAndPermissions(now);
+  const baseRes = await seedRolesAndPermissions(now);
   clearCache();
-  await seedInitialAdmin(now);
+  const adminRes = await seedInitialAdmin(now);
   clearCache();
+  const warnings = [];
+  if (adminRes && adminRes.warning) warnings.push(adminRes.warning);
+  return {
+    seeded_fresh: Boolean(baseRes && baseRes.seeded_fresh),
+    created: {
+      ...(baseRes ? baseRes.created : {}),
+      admin: Boolean(adminRes && adminRes.created),
+    },
+    warnings,
+  };
 }
 
 module.exports = {
@@ -1888,6 +2440,8 @@ module.exports = {
   setDepsForTest,
   init,
   clearCache,
+  getQuotaStats,
+  resetQuotaStats,
   roles,
   departments,
   users,
@@ -1900,6 +2454,7 @@ module.exports = {
   automationSettings,
   automationLogs,
   auditLogs,
+  agentEvaluations,
   stats,
   backup,
 };

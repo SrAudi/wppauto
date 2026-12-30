@@ -286,18 +286,19 @@ test('exporta COLLECTIONS e DEFAULT_DEPARTMENT_ID esperados', () => {
     'automations',
     'automation_settings',
     'automation_logs',
+    'agent_evaluations',
   ]);
   assert.equal(db.DEFAULT_DEPARTMENT_ID, 'atendimento');
 });
 
-test('init() é idempotente: cria 3 roles, 35 permissions, 1 department atendimento e 1 admin sem duplicar ou sobrescrever', async () => {
+test('init() é idempotente: cria 3 roles, 38 permissions, 1 department atendimento e 1 admin sem duplicar ou sobrescrever', async () => {
   const firestore = createMockFirestore();
   const auth = createMockAuth();
 
   await db.init({ firestore, auth });
 
   assert.equal(firestore.store.get('roles').size, 3);
-  assert.equal(firestore.store.get('permissions').size, 35);
+  assert.equal(firestore.store.get('permissions').size, 38);
   assert.equal(firestore.store.get('departments').size, 1);
   assert.equal(firestore.store.get('departments').has('atendimento'), true);
   assert.equal(firestore.store.get('users').size, 1);
@@ -307,9 +308,9 @@ test('init() é idempotente: cria 3 roles, 35 permissions, 1 department atendime
   const supervisorRole = await db.roles.getById('supervisor');
   const atendenteRole = await db.roles.getById('atendente');
   assert.equal(adminRole.nivel, 3);
-  assert.equal(adminRole.permissions.length, 35);
+  assert.equal(adminRole.permissions.length, 38);
   assert.equal(supervisorRole.nivel, 2);
-  assert.equal(supervisorRole.permissions.length, 19);
+  assert.equal(supervisorRole.permissions.length, 21);
   assert.equal(atendenteRole.nivel, 1);
   assert.equal(atendenteRole.permissions.length, 17);
   assert.ok(atendenteRole.permissions.includes('contacts.edit'));
@@ -332,7 +333,7 @@ test('init() é idempotente: cria 3 roles, 35 permissions, 1 department atendime
   await db.init({ firestore, auth });
 
   assert.equal(firestore.store.get('roles').size, 3);
-  assert.equal(firestore.store.get('permissions').size, 35);
+  assert.equal(firestore.store.get('permissions').size, 38);
   assert.equal(firestore.store.get('departments').size, 1);
   assert.equal(firestore.store.get('users').size, 1);
   assert.equal(auth.getCreateCalls(), 1);
@@ -535,8 +536,8 @@ test('consultas de relações, filtros, quickReplies, auditLogs e stats funciona
 
   const roles = await db.roles.list();
   assert.deepEqual(roles.map((r) => r.id), ['admin', 'supervisor', 'atendente']);
-  assert.equal((await db.roles.getPermissions('admin')).length, 35);
-  assert.equal((await db.roles.getPermissions('supervisor')).length, 19);
+  assert.equal((await db.roles.getPermissions('admin')).length, 38);
+  assert.equal((await db.roles.getPermissions('supervisor')).length, 21);
   assert.equal((await db.roles.getPermissions('atendente')).length, 17);
 
   // Garante que users.update nunca persiste senha ou senha_hash no Firestore

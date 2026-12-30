@@ -9,6 +9,9 @@ window.aiCopilot = {
   _departamentos: [],
   _ultimoModo: 'suggest',
   _ultimoTexto: '',
+  _ultimoAudio: null,
+  _ultimoCopyableText: '',
+  _ultimoHasCopyable: false,
   _ultimoRouting: null,
   _ultimoDelay: 3,
   _delayTimer: null,
@@ -25,7 +28,12 @@ window.aiCopilot = {
   _acIdx: 0,
   _acUltimoAceito: '',
   _briefingCollapsed: false,
+  _briefingConvId: null,
   _ocupado: false,
+
+  _isMobileMode() {
+    return Boolean(typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('mobile-body'));
+  },
   _reqSeq: 0,
   _reqAbort: null,
   _statusLoading: false,
@@ -67,6 +75,9 @@ window.aiCopilot = {
   },
 
   _atualizarBadgeMenu() {
+    if (window.mobileUI && typeof window.mobileUI.onAiStatus === 'function') {
+      window.mobileUI.onAiStatus(this._status);
+    }
     const badge = document.getElementById('badgeMenuIA');
     if (!badge) return;
     if (this._status && this._status.enabled && this._status.configured) {
@@ -146,6 +157,13 @@ window.aiCopilot = {
     setVal('iaAutoFarewellMessage', cfg.auto_reply_farewell_message !== undefined
       ? cfg.auto_reply_farewell_message
       : 'Olá {{nome}}! Como não recebemos resposta nos últimos minutos, estou encerrando o atendimento automático por aqui. Se precisar de algo mais, é só enviar uma nova mensagem!');
+    setChecked('iaTtsEnabled', Boolean(cfg.tts_enabled));
+    setVal('iaTtsVoice', cfg.tts_voice || 'Aoede');
+    setVal('iaTtsStyle', cfg.tts_style || cfg.tone || 'acolhedor');
+    setVal('iaTtsAutoMode', cfg.tts_auto_mode || 'off');
+    setChecked('iaTtsHybridCopyable', cfg.tts_hybrid_copyable !== false);
+    setVal('iaTtsMaxChars', cfg.tts_max_chars || 450);
+    setVal('iaTtsModel', cfg.tts_model || 'gemini-3.8-flash-lite-tts');
 
     const keyStatus = document.getElementById('iaKeyStatus');
     const btnClearKey = document.getElementById('btnIaClearKey');
@@ -178,6 +196,46 @@ window.aiCopilot = {
 
     this._renderDepartamentosCheckboxes(Array.isArray(cfg.enabled_departments) ? cfg.enabled_departments : []);
     this._renderDepartmentRulesInputs(cfg.department_rules || {});
+    this._atualizarHeroStatus(cfg);
+  },
+
+  mudarAbaAdmin(tabName) {
+    const tabs = ['essencial', 'voz', 'atendimento', 'avancado'];
+    const target = tabs.includes(tabName) ? tabName : 'essencial';
+    tabs.forEach((t) => {
+      const panel = document.getElementById(`iaTab_${t}`);
+      if (panel) panel.classList.toggle('hidden', t !== target);
+    });
+    document.querySelectorAll('[data-ia-tab]').forEach((btn) => {
+      const active = btn.getAttribute('data-ia-tab') === target;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  },
+
+  _atualizarHeroStatus(cfg) {
+    const enabledEl = document.getElementById('iaEnabled');
+    const enabled = enabledEl ? Boolean(enabledEl.checked) : Boolean(cfg && cfg.enabled);
+    const hasKey = cfg ? Boolean(cfg.has_api_key) : Boolean(this._config && this._config.has_api_key);
+    const card = document.getElementById('iaHeroCard');
+    const orb = document.getElementById('iaHeroOrb');
+    const pill = document.getElementById('iaHeroStatusPill');
+    if (card) card.classList.toggle('is-active', enabled && hasKey);
+    if (orb) {
+      orb.className = enabled && hasKey ? 'upd-orb is-ok' : (enabled ? 'upd-orb is-available' : 'upd-orb is-busy');
+    }
+    if (pill) {
+      if (enabled && hasKey) {
+        pill.textContent = 'Ativa';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+      } else if (enabled && !hasKey) {
+        pill.textContent = 'Falta chave API';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/35';
+      } else {
+        pill.textContent = 'Desativada';
+        pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.06] text-[#9ea5b8] border border-white/[0.1]';
+      }
+    }
   },
 
   _renderDepartmentRulesInputs(rulesMap) {
@@ -292,6 +350,13 @@ window.aiCopilot = {
       auto_reply_inactivity_minutes: inactivityMinutes,
       auto_reply_inactivity_action: getVal('iaAutoInactivityAction') || 'pending',
       auto_reply_farewell_message: getVal('iaAutoFarewellMessage'),
+      tts_enabled: getChecked('iaTtsEnabled'),
+      tts_voice: getVal('iaTtsVoice') || 'Aoede',
+      tts_style: getVal('iaTtsStyle') || 'acolhedor',
+      tts_auto_mode: getVal('iaTtsAutoMode') || 'off',
+      tts_hybrid_copyable: getChecked('iaTtsHybridCopyable'),
+      tts_max_chars: Number(getVal('iaTtsMaxChars')) || 450,
+      tts_model: getVal('iaTtsModel') || 'gemini-3.8-flash-lite-tts',
     };
     const key = String(getVal('iaApiKey') || '').trim();
     if (key) payload.api_key = key;
@@ -465,8 +530,15 @@ window.aiCopilot = {
     this._reqSeq += 1;
     this._ocupado = false;
     this._ultimoTexto = '';
+    this._ultimoAudio = null;
+    this._ultimoCopyableText = '';
+    this._ultimoHasCopyable = false;
     this._ultimoRouting = null;
     const wrap = document.getElementById('iaChatResultWrap');
+    const audioWrap = document.getElementById('iaChatAudioWrap');
+    const audioPlayer = document.getElementById('iaChatAudioPlayer');
+    const hybridBox = document.getElementById('iaChatHybridBox');
+    const btnEnviarAudio = document.getElementById('btnIaEnviarAudio');
     const textEl = document.getElementById('iaChatResultText');
     const metaEl = document.getElementById('iaChatResultMeta');
     const btnsEl = document.getElementById('iaChatResultBtns');
@@ -474,6 +546,10 @@ window.aiCopilot = {
     const routingInfo = document.getElementById('iaChatRoutingInfo');
     const routingBtns = document.getElementById('iaChatRoutingBtns');
     if (wrap) wrap.classList.add('hidden');
+    if (audioWrap) audioWrap.classList.add('hidden');
+    if (audioPlayer) { try { audioPlayer.pause(); } catch (e) { /* ignora */ } audioPlayer.removeAttribute('src'); }
+    if (hybridBox) hybridBox.classList.add('hidden');
+    if (btnEnviarAudio) btnEnviarAudio.classList.add('hidden');
     if (textEl) textEl.textContent = '';
     if (metaEl) metaEl.textContent = '';
     if (btnsEl) btnsEl.classList.add('hidden');
@@ -486,6 +562,9 @@ window.aiCopilot = {
     this.cancelarEnvioDelay();
     const painel = document.getElementById('painelCopilotoIA');
     if (painel) painel.classList.add('hidden');
+    if (window.mobileUI && typeof window.mobileUI.onCopilotoToggle === 'function') {
+      window.mobileUI.onCopilotoToggle(false);
+    }
   },
 
   async togglePainelChat() {
@@ -494,6 +573,9 @@ window.aiCopilot = {
     const abrir = painel.classList.contains('hidden');
     if (!abrir) {
       painel.classList.add('hidden');
+      if (window.mobileUI && typeof window.mobileUI.onCopilotoToggle === 'function') {
+        window.mobileUI.onCopilotoToggle(false);
+      }
       return;
     }
     const rapido = document.getElementById('painelRapido');
@@ -504,6 +586,9 @@ window.aiCopilot = {
     if (anexos) anexos.classList.add('hidden');
 
     painel.classList.remove('hidden');
+    if (window.mobileUI && typeof window.mobileUI.onCopilotoToggle === 'function') {
+      window.mobileUI.onCopilotoToggle(true);
+    }
     await this.carregarStatus();
     this._atualizarEstadoConversaChat();
   },
@@ -522,6 +607,10 @@ window.aiCopilot = {
 
     if (autoDot) {
       autoDot.classList.toggle('hidden', !aiAutoConv);
+    }
+    const autoDotHeader = document.getElementById('dotIaAutoAtivoHeader');
+    if (autoDotHeader) {
+      autoDotHeader.classList.toggle('hidden', !aiAutoConv);
     }
     if (autoBtn) {
       const inactMin = this._status && this._status.auto_reply_inactivity_minutes !== undefined
@@ -543,9 +632,10 @@ window.aiCopilot = {
     }
 
     let bloqueio = null;
-    if (!this._status && !this._statusLoading && typeof window.api === 'function') {
-      this.carregarStatus().then(() => {
-        if (window.chat && window.chat.conversaAtual) this._atualizarEstadoConversaChat();
+    if (!this._status && !this._statusLoading && !this._statusAttempted && typeof window.api === 'function') {
+      this._statusAttempted = true;
+      this.carregarStatus().then((st) => {
+        if (st && window.chat && window.chat.conversaAtual) this._atualizarEstadoConversaChat();
       }).catch(() => {});
     }
     if (!this._status || !this._status.configured) {
@@ -584,6 +674,350 @@ window.aiCopilot = {
       actionsEl.classList.toggle('opacity-45', Boolean(bloqueio));
       actionsEl.classList.toggle('pointer-events-none', Boolean(bloqueio));
     }
+    const isRealOlx = Boolean(
+      conv
+      && String(conv.channel || '').toLowerCase() === 'olx'
+      && !String(conv.olx_chat_id || '').startsWith('sim_')
+    );
+    const ttsOn = Boolean(this._status && this._status.tts_enabled && !isRealOlx);
+    const btnAud = document.getElementById('btnIaSuggestAudio');
+    const btnDraftAud = document.getElementById('btnIaDraftAudio');
+    if (btnAud) btnAud.classList.toggle('hidden', !ttsOn);
+    if (btnDraftAud) btnDraftAud.classList.toggle('hidden', !ttsOn);
+  },
+
+  async testarVoz() {
+    const btn = document.getElementById('btnIaTestVoice');
+    const wrap = document.getElementById('iaTtsSampleWrap');
+    const statusEl = document.getElementById('iaTtsSampleStatus');
+    const player = document.getElementById('iaTtsSamplePlayer');
+    const form = this._coletarFormulario();
+    if (btn) btn.disabled = true;
+    if (wrap) wrap.classList.remove('hidden');
+    if (statusEl) {
+      statusEl.textContent = `Gerando amostra com a voz ${form.tts_voice}…`;
+      statusEl.className = 'text-[#c4b5fd] animate-pulse';
+    }
+    try {
+      const res = await window.api('/api/ai/tts/preview', {
+        method: 'POST',
+        body: {
+          tts_model: form.tts_model,
+          tts_voice: form.tts_voice,
+          tts_style: form.tts_style,
+          company_name: form.company_name,
+          ...(form.api_key ? { api_key: form.api_key } : {}),
+        },
+      });
+      if (player && res && res.audio && res.audio.media_path) {
+        player.src = res.audio.media_path;
+        player.play().catch(() => {});
+      }
+      if (statusEl) {
+        statusEl.textContent = `Voz ${res.audio.voice} · ${res.audio.audio_duration || 1}s · ${res.latency_ms || 0}ms`;
+        statusEl.className = 'text-emerald-300';
+      }
+    } catch (e) {
+      if (statusEl) {
+        statusEl.textContent = (e && e.data && e.data.message) || e.message || 'Erro ao gerar amostra de voz';
+        statusEl.className = 'text-red-400';
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  },
+
+  async executarAudioNoChat(mode = 'suggest_audio', draftOverride = null) {
+    const conv = window.chat && window.chat.conversaAtual;
+    if (!conv || !conv.id) return;
+
+    const inputMsg = document.getElementById('inputMsg');
+    const draft = draftOverride !== null ? String(draftOverride).trim() : (inputMsg ? String(inputMsg.value || '').trim() : '');
+    if ((mode === 'draft_literal' || mode === 'draft_humanize') && !draft) {
+      this._mostrarResultadoChat('', 'Digite primeiro um rascunho no campo de mensagem para eu transformar em áudio.', true);
+      return;
+    }
+
+    if (this._reqAbort) {
+      try { this._reqAbort.abort(); } catch (e) { /* ignora */ }
+      this._reqAbort = null;
+    }
+
+    const toneSel = document.getElementById('iaChatTone');
+    const style = toneSel ? toneSel.value : '';
+    const targetConvId = String(conv.id);
+    const reqSeq = ++this._reqSeq;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    this._reqAbort = controller;
+    this._ocupado = true;
+    this._ultimoModo = mode;
+    this._ultimoAudio = null;
+    this._ultimoCopyableText = '';
+    this._ultimoHasCopyable = false;
+
+    const audioWrap = document.getElementById('iaChatAudioWrap');
+    if (audioWrap) audioWrap.classList.add('hidden');
+    this._mostrarCarregandoChat(mode);
+
+    try {
+      const res = await window.api('/api/ai/audio', {
+        method: 'POST',
+        body: {
+          conversation_id: targetConvId,
+          mode,
+          draft: (mode === 'draft_literal' || mode === 'draft_humanize') ? draft : '',
+          style: style || undefined,
+        },
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      if (reqSeq !== this._reqSeq) return;
+      if (!window.chat || String(window.chat.conversaId || '') !== targetConvId) return;
+
+      this._ultimoTexto = this._sanitizeClientText((res && (res.transcript || res.text)) || '');
+      this._ultimoAudio = (res && res.audio) || null;
+      this._ultimoCopyableText = this._sanitizeClientText((res && res.copyable_text) || '');
+      this._ultimoHasCopyable = Boolean(res && res.has_copyable_data && this._ultimoCopyableText);
+      this._ultimoRouting = (res && res.routing) || null;
+      this._ultimoDelay = (res && Number.isFinite(Number(res.delay_geral_max_segundos)))
+        ? Math.max(0, Math.floor(Number(res.delay_geral_max_segundos)))
+        : ((res && Number.isFinite(Number(res.send_delay_seconds))) ? Math.max(0, Math.floor(Number(res.send_delay_seconds))) : 5);
+
+      this._mostrarResultadoAudioChat(res);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (reqSeq !== this._reqSeq) return;
+      if (!window.chat || String(window.chat.conversaId || '') !== targetConvId) return;
+      const msg = (e && e.data && e.data.message) || e.message || 'Erro ao gerar áudio com Gemini';
+      this._mostrarResultadoChat('', msg, true, mode);
+    } finally {
+      if (this._reqAbort === controller) this._reqAbort = null;
+      if (reqSeq === this._reqSeq) this._ocupado = false;
+    }
+  },
+
+  regerarUltimo() {
+    const modo = this._ultimoModo || 'suggest';
+    if (modo === 'suggest_audio' || modo === 'draft_literal' || modo === 'draft_humanize') {
+      if (modo === 'draft_literal') {
+        return this.regerarAudioDaTranscricao();
+      }
+      return this.executarAudioNoChat(modo);
+    }
+    return this.executarNoChat(modo);
+  },
+
+  regerarAudioDaTranscricao() {
+    const ta = document.getElementById('iaChatAudioTranscript');
+    const texto = ta ? String(ta.value || '').trim() : '';
+    if (!texto) return;
+    this.executarAudioNoChat('draft_literal', texto);
+  },
+
+  atualizarBotaoEnvioAudio() {
+    const btn = document.getElementById('btnIaEnviarAudio');
+    if (!btn) return;
+    const hybridChk = document.getElementById('iaChatHybridInclude');
+    const hybridTa = document.getElementById('iaChatHybridText');
+    const includeHybrid = Boolean(this._ultimoHasCopyable && hybridChk && hybridChk.checked && hybridTa && String(hybridTa.value || '').trim());
+    const d = Number(this._ultimoDelay) || 0;
+    const delayLabel = d > 0 ? ` (0–${d}s)` : '';
+    btn.textContent = includeHybrid
+      ? `🎙️ Enviar áudio + texto copiável${delayLabel}`
+      : `🎙️ Enviar áudio${delayLabel}`;
+  },
+
+  _mostrarResultadoAudioChat(res) {
+    this.cancelarEnvioDelay();
+    const wrap = document.getElementById('iaChatResultWrap');
+    const audioWrap = document.getElementById('iaChatAudioWrap');
+    const badgeEl = document.getElementById('iaChatAudioBadge');
+    const player = document.getElementById('iaChatAudioPlayer');
+    const transcriptTa = document.getElementById('iaChatAudioTranscript');
+    const hybridBox = document.getElementById('iaChatHybridBox');
+    const hybridChk = document.getElementById('iaChatHybridInclude');
+    const hybridTa = document.getElementById('iaChatHybridText');
+    const textEl = document.getElementById('iaChatResultText');
+    const metaEl = document.getElementById('iaChatResultMeta');
+    const btnsEl = document.getElementById('iaChatResultBtns');
+    const btnEnviarAudio = document.getElementById('btnIaEnviarAudio');
+    const btnEnviarTexto = document.getElementById('btnIaEnviarDelay');
+    const btnUsar = document.getElementById('btnIaUsarCampo');
+    const routingBox = document.getElementById('iaChatRoutingBox');
+    const routingInfo = document.getElementById('iaChatRoutingInfo');
+    const routingBtns = document.getElementById('iaChatRoutingBtns');
+
+    const audio = (res && res.audio) || null;
+    const routing = this._ultimoRouting;
+    if (wrap) wrap.classList.remove('hidden');
+    if (textEl) textEl.textContent = '';
+    if (audioWrap) audioWrap.classList.remove('hidden');
+    if (badgeEl && audio) {
+      const dur = Number(audio.audio_duration) || 1;
+      const mm = Math.floor(dur / 60);
+      const ss = String(dur % 60).padStart(2, '0');
+      badgeEl.textContent = `🎙️ Nota de voz Gemini · Voz ${audio.voice || 'Aoede'} · ${mm}:${ss}`;
+    }
+    if (player && audio && audio.media_path) {
+      player.src = audio.media_path;
+    }
+    if (transcriptTa) {
+      transcriptTa.value = this._ultimoTexto || '';
+    }
+    if (hybridBox && hybridTa) {
+      if (this._ultimoHasCopyable && this._ultimoCopyableText) {
+        hybridTa.value = this._ultimoCopyableText;
+        if (hybridChk) hybridChk.checked = true;
+        hybridBox.classList.remove('hidden');
+      } else {
+        hybridTa.value = '';
+        hybridBox.classList.add('hidden');
+      }
+    }
+    if (routingBox && routingInfo && routingBtns) {
+      const hasDept = Boolean(routing && routing.suggested_department_id && routing.suggested_department_name);
+      const hasHandoff = Boolean(routing && routing.handoff_recommended);
+      const unableToAnswer = Boolean(routing && routing.unable_to_answer);
+      if (this._ultimoModo === 'suggest_audio' && (hasDept || hasHandoff || unableToAnswer)) {
+        const infoParts = [];
+        if (hasDept) infoParts.push(`<strong>Setor sugerido:</strong> ${this._esc(routing.suggested_department_name)}`);
+        if (unableToAnswer) infoParts.push('<span class="inline-block px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-200 border border-orange-500/40 text-[10px]">⚠ Sem informação suficiente na Base</span>');
+        if (hasHandoff) infoParts.push('<span class="inline-block px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/35 text-[10px]">Encaminhar para humano</span>');
+        if (routing.reason) infoParts.push(`<div class="text-[#cbd5e1] mt-0.5">${this._esc(routing.reason)}</div>`);
+        routingInfo.innerHTML = infoParts.join(' ');
+        const btnParts = [];
+        if (hasDept) {
+          const d = Number(this._ultimoDelay) || 0;
+          const delayLabel = d > 0 ? ` (0–${d}s)` : '';
+          btnParts.push(`<button type="button" onclick="aiCopilot.enviarAudioComDelay(true)" class="btn-primary px-2.5 py-1 text-[11px]">↪ Enviar áudio + Encaminhar p/ ${this._esc(routing.suggested_department_name)}${delayLabel}</button>`);
+          btnParts.push(`<button type="button" onclick="aiCopilot.encaminharSomente()" class="btn-secondary px-2.5 py-1 text-[11px]">Só encaminhar p/ ${this._esc(routing.suggested_department_name)}</button>`);
+        }
+        routingBtns.innerHTML = btnParts.join('');
+        routingBox.classList.remove('hidden');
+      } else {
+        routingBox.classList.add('hidden');
+        routingInfo.innerHTML = '';
+        routingBtns.innerHTML = '';
+      }
+    }
+    if (metaEl) {
+      metaEl.textContent = `${res.tts_model || 'gemini-tts'} · ${res.latency_ms || 0}ms${this._ultimoHasCopyable ? ' · Modo Híbrido' : ''}`;
+    }
+    if (btnsEl) btnsEl.classList.remove('hidden');
+    if (btnEnviarAudio) {
+      btnEnviarAudio.classList.remove('hidden');
+      this.atualizarBotaoEnvioAudio();
+    }
+    if (btnEnviarTexto) btnEnviarTexto.classList.add('hidden');
+    if (btnUsar) btnUsar.classList.remove('hidden');
+  },
+
+  enviarAudioComDelay(encaminharDepois = false) {
+    const conv = window.chat && window.chat.conversaAtual;
+    const audio = this._ultimoAudio;
+    if (!conv || !conv.id || !audio || !audio.media_path) return;
+    this.cancelarEnvioDelay();
+
+    const targetConvId = String(conv.id);
+    const deptId = encaminharDepois && this._ultimoRouting ? this._ultimoRouting.suggested_department_id : null;
+    const transcriptTa = document.getElementById('iaChatAudioTranscript');
+    const transcript = this._sanitizeClientText(transcriptTa ? transcriptTa.value : this._ultimoTexto);
+    const hybridChk = document.getElementById('iaChatHybridInclude');
+    const hybridTa = document.getElementById('iaChatHybridText');
+    const copyableText = (this._ultimoHasCopyable && hybridChk && hybridChk.checked && hybridTa)
+      ? this._sanitizeClientText(hybridTa.value)
+      : '';
+
+    const maxDelaySec = Math.max(0, Math.min(120, Math.floor(Number(this._ultimoDelay) || 0)));
+    const delayMs = maxDelaySec > 0 ? Math.round(Math.random() * maxDelaySec * 1000) : 0;
+
+    const executarEnvio = async () => {
+      this.cancelarEnvioDelay();
+      if (!window.chat || String(window.chat.conversaId || '') !== targetConvId) return;
+      if (window.app && window.app.secaoAtual !== 'chat') return;
+      try {
+        const res = await window.api('/api/messages', {
+          method: 'POST',
+          body: {
+            conversationId: targetConvId,
+            content: transcript,
+            type: 'audio',
+            media_path: audio.media_path,
+            media_name: audio.media_name || 'audio-gemini.ogg',
+            media_mime: audio.media_mime || 'audio/ogg; codecs=opus',
+            ptt: true,
+            audio_duration: audio.audio_duration || 1,
+            audio_waveform: audio.audio_waveform || null,
+          },
+        });
+        if (window.chat) {
+          if (res && res.conversation && window.chat.conversaAtual) {
+            Object.assign(window.chat.conversaAtual, res.conversation);
+            if (typeof window.chat.atualizarStatusConv === 'function') window.chat.atualizarStatusConv(window.chat.conversaAtual);
+            this._atualizarEstadoConversaChat();
+          }
+          if (typeof window.chat._marcarBotPausadoLocal === 'function') window.chat._marcarBotPausadoLocal();
+          if (res && res.message && typeof window.chat.inserirMensagem === 'function') {
+            window.chat.inserirMensagem(res.message);
+            if (typeof window.chat._rolarFim === 'function') window.chat._rolarFim();
+          }
+        }
+        if (copyableText) {
+          const textRes = await window.api('/api/messages', {
+            method: 'POST',
+            body: { conversationId: targetConvId, content: copyableText },
+          });
+          if (window.chat && textRes && textRes.message && typeof window.chat.inserirMensagem === 'function') {
+            window.chat.inserirMensagem(textRes.message);
+            if (typeof window.chat._rolarFim === 'function') window.chat._rolarFim();
+          }
+        }
+        if (deptId && window.chat && typeof window.chat.trocarDepartamento === 'function') {
+          await window.chat.trocarDepartamento(deptId);
+        }
+        this.fecharPainelChat();
+      } catch (e) {
+        const msg = (e && e.data && e.data.message) || e.message || 'Erro ao enviar áudio';
+        this._mostrarResultadoChat('', msg, true, this._ultimoModo);
+      }
+    };
+
+    if (delayMs <= 0) {
+      executarEnvio();
+      return;
+    }
+
+    const bar = document.getElementById('iaChatDelayBar');
+    const txt = document.getElementById('iaChatDelayText');
+    const sendAt = Date.now() + delayMs;
+    const updateLabel = () => {
+      const leftSec = Math.max(0, Math.ceil((sendAt - Date.now()) / 1000));
+      if (txt) {
+        txt.textContent = copyableText
+          ? `Anti-ban (0–${maxDelaySec}s): enviando áudio + texto copiável em ${leftSec}s…`
+          : `Anti-ban (0–${maxDelaySec}s): enviando áudio em ${leftSec}s…`;
+      }
+    };
+    updateLabel();
+    if (bar) bar.classList.remove('hidden');
+
+    const isWpp = !conv.channel || conv.channel === 'whatsapp';
+    if (isWpp && window.socketIO && typeof window.socketIO.sendPresence === 'function') {
+      this._delayPresenceConvId = targetConvId;
+      window.socketIO.sendPresence(targetConvId, 'recording');
+      this._delayPresenceTimer = setInterval(() => {
+        if (this._delayPresenceConvId === targetConvId) {
+          window.socketIO.sendPresence(targetConvId, 'recording');
+        }
+      }, 8000);
+      if (this._delayPresenceTimer && typeof this._delayPresenceTimer.unref === 'function') {
+        this._delayPresenceTimer.unref();
+      }
+    }
+
+    this._delayCountdown = setInterval(updateLabel, 250);
+    this._delayTimer = setTimeout(() => {
+      executarEnvio();
+    }, delayMs);
   },
 
   async alternarConversaAtual() {
@@ -718,8 +1152,10 @@ window.aiCopilot = {
     if (wrap) wrap.classList.remove('hidden');
     const label = mode === 'humanize' ? 'Humanizando seu rascunho…'
       : mode === 'summarize' ? 'Resumindo atendimento…'
-        : mode === 'suggest_no_route' ? 'Gerando resposta direta (sem encaminhar)…'
-          : 'Gerando sugestão humanizada…';
+        : mode === 'suggest_audio' ? '🎙️ Criando roteiro falado e gerando áudio com Gemini…'
+          : (mode === 'draft_literal' || mode === 'draft_humanize') ? '🎙️ Convertendo seu texto em nota de voz com Gemini…'
+            : mode === 'suggest_no_route' ? 'Gerando resposta direta (sem encaminhar)…'
+              : 'Gerando sugestão humanizada…';
     if (textEl) {
       textEl.textContent = label;
       textEl.className = 'text-xs text-[#c4b5fd] animate-pulse whitespace-pre-wrap';
@@ -731,6 +1167,8 @@ window.aiCopilot = {
   _mostrarResultadoChat(text, meta, isErr = false, mode = 'suggest', routing = null) {
     this.cancelarEnvioDelay();
     const wrap = document.getElementById('iaChatResultWrap');
+    const audioWrap = document.getElementById('iaChatAudioWrap');
+    const btnEnviarAudio = document.getElementById('btnIaEnviarAudio');
     const textEl = document.getElementById('iaChatResultText');
     const metaEl = document.getElementById('iaChatResultMeta');
     const btnsEl = document.getElementById('iaChatResultBtns');
@@ -740,6 +1178,8 @@ window.aiCopilot = {
     const routingInfo = document.getElementById('iaChatRoutingInfo');
     const routingBtns = document.getElementById('iaChatRoutingBtns');
 
+    if (audioWrap) audioWrap.classList.add('hidden');
+    if (btnEnviarAudio) btnEnviarAudio.classList.add('hidden');
     if (wrap) wrap.classList.remove('hidden');
     if (textEl) {
       textEl.textContent = isErr ? meta : text;
@@ -908,8 +1348,17 @@ window.aiCopilot = {
     }, delayMs);
   },
 
+  _obterTextoResultadoAtual() {
+    const audioWrap = document.getElementById('iaChatAudioWrap');
+    const transcriptTa = document.getElementById('iaChatAudioTranscript');
+    if (audioWrap && !audioWrap.classList.contains('hidden') && transcriptTa) {
+      return this._sanitizeClientText(transcriptTa.value);
+    }
+    return this._sanitizeClientText(this._ultimoTexto);
+  },
+
   usarNoCampo() {
-    const limpo = this._sanitizeClientText(this._ultimoTexto);
+    const limpo = this._obterTextoResultadoAtual();
     if (!limpo) return;
     const input = document.getElementById('inputMsg');
     if (!input) return;
@@ -923,9 +1372,10 @@ window.aiCopilot = {
   },
 
   async copiarResultado() {
-    if (!this._ultimoTexto) return;
+    const texto = this._obterTextoResultadoAtual();
+    if (!texto) return;
     try {
-      await navigator.clipboard.writeText(this._ultimoTexto);
+      await navigator.clipboard.writeText(texto);
       const metaEl = document.getElementById('iaChatResultMeta');
       if (metaEl) metaEl.textContent = 'Copiado para a área de transferência!';
     } catch (e) { /* ignora */ }
@@ -990,11 +1440,18 @@ window.aiCopilot = {
 
     card.classList.remove('hidden');
 
+    const audioWrap = document.getElementById('iaAutoPreviewAudioWrap');
+    const audioEl = document.getElementById('iaAutoPreviewAudio');
+    const hybridBadge = document.getElementById('iaAutoPreviewHybridBadge');
+
     if (p.status === 'generating') {
-      if (titleEl) titleEl.textContent = '✨ Gemini está preparando a resposta automática…';
-      if (countEl) countEl.textContent = 'Gerando…';
+      if (titleEl) titleEl.textContent = p.isAudio ? '🎙️ Gemini está gravando a resposta em áudio…' : '✨ Gemini está preparando a resposta automática…';
+      if (countEl) countEl.textContent = p.isAudio ? 'Gravando…' : 'Gerando…';
+      if (audioWrap) audioWrap.classList.add('hidden');
       if (textEl) {
-        textEl.textContent = 'Analisando a mensagem do cliente e montando o preview…';
+        textEl.textContent = p.isAudio
+          ? 'Criando roteiro falado e sintetizando nota de voz…'
+          : 'Analisando a mensagem do cliente e montando o preview…';
         textEl.className = 'text-xs text-[#c4b5fd] animate-pulse whitespace-pre-wrap leading-relaxed bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2';
       }
       if (routingEl) routingEl.classList.add('hidden');
@@ -1004,7 +1461,23 @@ window.aiCopilot = {
     }
 
     if (p.status === 'scheduled') {
-      if (titleEl) titleEl.textContent = '✨ Preview da resposta automática (Gemini)';
+      if (titleEl) titleEl.textContent = p.isAudio ? '🎙️ Preview da nota de voz automática (Gemini)' : '✨ Preview da resposta automática (Gemini)';
+      if (audioWrap && audioEl) {
+        if (p.isAudio && p.audio && p.audio.media_path) {
+          audioEl.src = p.audio.media_path;
+          audioWrap.classList.remove('hidden');
+          if (hybridBadge) {
+            if (p.hasCopyableData && p.copyableText) {
+              hybridBadge.textContent = `✨ Modo Híbrido: enviará também o texto copiável logo após o áudio`;
+              hybridBadge.classList.remove('hidden');
+            } else {
+              hybridBadge.classList.add('hidden');
+            }
+          }
+        } else {
+          audioWrap.classList.add('hidden');
+        }
+      }
       if (textEl) {
         textEl.textContent = p.text || '';
         textEl.className = 'text-xs text-[#F5F5F7] whitespace-pre-wrap leading-relaxed bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2';
@@ -1157,7 +1630,7 @@ window.aiCopilot = {
     this._acTimer = setTimeout(() => {
       this._acTimer = null;
       this._buscarAutocomplete(convId, draft);
-    }, 650);
+    }, 1100);
     if (this._acTimer && typeof this._acTimer.unref === 'function') {
       this._acTimer.unref();
     }
@@ -1233,10 +1706,11 @@ window.aiCopilot = {
     if (statusEl) {
       statusEl.textContent = `💭 Sugestões da IA (${this._acIdx + 1}/${this._acSugestoes.length})`;
     }
+    const isMobile = this._isMobileMode();
     listEl.innerHTML = this._acSugestoes.map((sug, idx) => {
       const active = idx === this._acIdx;
-      const tabBadge = active ? '<span class="ia-ac-tab-tag">Tab ↵</span>' : '';
-      return `<button type="button" onclick="aiCopilot.aceitarAutocomplete(${idx})" class="ia-ac-bubble${active ? ' active' : ''}" title="Pressione Tab ou clique para inserir no chat"><span>${this._esc(sug)}</span>${tabBadge}</button>`;
+      const tabBadge = (!isMobile && active) ? '<span class="ia-ac-tab-tag">Tab ↵</span>' : '';
+      return `<button type="button" onclick="aiCopilot.aceitarAutocomplete(${idx})" class="ia-ac-bubble${active ? ' active' : ''}" title="${isMobile ? 'Toque para inserir no chat' : 'Pressione Tab ou clique para inserir no chat'}"><span>${this._esc(sug)}</span>${tabBadge}</button>`;
     }).join('');
     wrap.classList.remove('hidden');
   },
@@ -1279,12 +1753,23 @@ window.aiCopilot = {
     if (!panel) return;
     const brief = conv && conv.ai_briefing && typeof conv.ai_briefing === 'object' ? conv.ai_briefing : null;
     const isAwaiting = Boolean(conv && conv.status === 'aguardando_resposta');
+    const isMobile = this._isMobileMode();
+    const convKey = conv && conv.id != null ? String(conv.id) : null;
 
     if (!brief && !isAwaiting) {
+      this._briefingConvId = convKey;
       panel.classList.add('hidden');
-      panel.classList.remove('has-alert');
+      panel.classList.remove('has-alert', 'is-briefing-collapsed', 'is-briefing-expanded');
       panel.innerHTML = '';
       return;
+    }
+
+    // No Mobile, inicia sempre recolhido em barra slim ao abrir nova conversa para não esmagar o chat
+    if (isMobile && convKey && this._briefingConvId !== convKey) {
+      this._briefingCollapsed = true;
+      this._briefingConvId = convKey;
+    } else if (!isMobile && convKey && this._briefingConvId !== convKey) {
+      this._briefingConvId = convKey;
     }
 
     const hasAlert = Boolean(isAwaiting || (brief && (brief.alert_type || brief.unable_to_answer)));
@@ -1306,6 +1791,30 @@ window.aiCopilot = {
       : '';
 
     const collapsed = Boolean(this._briefingCollapsed);
+    panel.classList.toggle('is-briefing-collapsed', collapsed);
+    panel.classList.toggle('is-briefing-expanded', !collapsed);
+
+    // Versão Mobile Slim Colapsada (1 única linha compacta de ~40px)
+    if (isMobile && collapsed) {
+      const compactText = (brief && (brief.alert_message || brief.summary || brief.next_step))
+        || 'Aguardando resposta humana';
+      const leadIcon = hasAlert ? '⚠' : '✨';
+      panel.innerHTML = `
+        <div class="m-brief-pill-row">
+          <button type="button" onclick="aiCopilot.toggleBriefingCollapsed()" class="flex items-center gap-1.5 min-w-0 flex-1 text-left">
+            <span class="shrink-0 text-xs ${hasAlert ? 'text-orange-300' : 'text-[#c4b5fd]'}">${leadIcon}</span>
+            <span class="m-brief-pill-text"><strong class="${hasAlert ? 'text-orange-200' : 'text-[#e9d5ff]'}">Repasse:</strong> ${this._esc(compactText)}</span>
+          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="aiCopilot.toggleBriefingCollapsed()" class="px-2 py-0.5 rounded-md bg-white/[0.08] text-[11px] font-medium text-[#e9d5ff]">Ver ▾</button>
+            ${brief ? '<button type="button" onclick="aiCopilot.limparBriefing()" title="Limpar repasse" class="px-1.5 py-0.5 rounded-md text-[11px] text-[#9ea5b8] hover:text-red-300">✕</button>' : ''}
+          </div>
+        </div>
+      `;
+      panel.classList.remove('hidden');
+      return;
+    }
+
     const headerHtml = `
       <div class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 ${collapsed ? '' : 'border-b border-white/[0.07]'}">
         <div class="flex items-center gap-2 min-w-0 flex-wrap">
@@ -1370,6 +1879,9 @@ window.aiCopilot = {
 
   toggleBriefingCollapsed() {
     this._briefingCollapsed = !this._briefingCollapsed;
+    if (!this._briefingCollapsed && window.mobileUI && typeof window.mobileUI.onChatOverlayOpen === 'function') {
+      window.mobileUI.onChatOverlayOpen('briefing');
+    }
     const conv = window.chat && window.chat.conversaAtual;
     this.renderBriefing(conv || null);
   },

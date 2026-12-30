@@ -51,6 +51,46 @@ function isGroupContact(c) {
   return Boolean(c && (c.is_group || String(c.wa_jid || c.wa_id || '').endsWith('@g.us')));
 }
 
+function deduplicateGroupContacts(rows) {
+  if (!Array.isArray(rows) || rows.length <= 1) return rows || [];
+  const byGroupKey = new Map();
+  const out = [];
+
+  for (const c of rows) {
+    if (!isGroupContact(c)) {
+      out.push(c);
+      continue;
+    }
+    const key = String(c.wa_jid || c.wa_id || c.id || '').trim().toLowerCase();
+    if (!key) {
+      out.push(c);
+      continue;
+    }
+    const existing = byGroupKey.get(key);
+    if (!existing) {
+      byGroupKey.set(key, c);
+      continue;
+    }
+    // Prefere o registro mais rico/recente (com anotações, nome real, participantes ou atualizado_em maior)
+    const score = (item) => (
+      (item.anotacoes ? 40 : 0)
+      + (item.avatar_updated_at ? 20 : 0)
+      + (item.participants_count != null ? 15 : 0)
+      + (item.group_subject && item.group_subject !== 'Grupo do WhatsApp' ? 10 : 0)
+    );
+    const sCur = score(c);
+    const sPrev = score(existing);
+    if (sCur > sPrev || (sCur === sPrev && Number(c.atualizado_em || c.criado_em || 0) > Number(existing.atualizado_em || existing.criado_em || 0))) {
+      byGroupKey.set(key, c);
+    }
+  }
+
+  for (const g of byGroupKey.values()) {
+    out.push(g);
+  }
+  return out;
+}
+
 // GET /api/contacts  (?tipo=todos [padrão] | individual | grupos, ?channel=whatsapp|instagram)
 router.get('/', authorize('contacts.view'), async (req, res) => {
   try {
@@ -59,6 +99,7 @@ router.get('/', authorize('contacts.view'), async (req, res) => {
     const channelFilter = req.query.channel ? String(req.query.channel).trim().toLowerCase() : '';
     let rows = await db.contacts.listWithDepartments();
     rows = rows.filter((c) => !isChannelOrBroadcast(c));
+    rows = deduplicateGroupContacts(rows);
     if (['whatsapp', 'instagram', 'facebook', 'olx'].includes(channelFilter)) {
       rows = rows.filter((c) => channels.normalizeChannel(c.channel) === channelFilter);
     }

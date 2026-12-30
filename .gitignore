@@ -1,0 +1,17 @@
+node_modules/
+data/database.sqlite
+data/firebase-service-account.json
+data/.local-session-secret
+*firebase-adminsdk*.json
+data/wpa-session/
+data/uploads/
+data/avatars/
+data/backups/
+.env
+.env.local
+.superpowers/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.zip

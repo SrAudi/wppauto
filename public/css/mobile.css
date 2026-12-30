@@ -1,0 +1,1335 @@
+/* ==========================================================================
+   Central de Atendimentos JC — Mobile Clean & Premium (Dark + Navy + Purple)
+   Carregado exclusivamente em public/mobile.html após /css/style.css.
+   Design System Mobile:
+    1. Formulários, cards, modais-as-sheets, tabelas e horários proporcionais
+    2. Chat Mobile Ultra-Slim (header 50px, bolhas slim, compositor pílula)
+    3. Versão Mobile dedicada de todos os balões da IA (Repasse, Autocomplete,
+       Auto-Preview, Copiloto Sheet com rodapé fixo, Toasts slim)
+   ========================================================================== */
+
+:root {
+  --m-header-h: 52px;
+  --m-chat-header-h: 50px;
+  --m-nav-h: 62px;
+  --m-safe-top: env(safe-area-inset-top, 0px);
+  --m-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --m-bg-glass: rgba(10, 15, 30, 0.92);
+  --m-surface-sheet: linear-gradient(180deg, #121A33 0%, #0D111E 52%, #090C16 100%);
+  --m-card-bg: linear-gradient(180deg, rgba(16, 22, 40, 0.86) 0%, rgba(12, 15, 25, 0.92) 100%);
+}
+
+html,
+body.mobile-body {
+  height: 100dvh;
+  max-width: 100vw;
+  overflow: hidden;
+  overflow-x: hidden;
+  background: radial-gradient(circle at 15% 0%, rgba(113, 56, 200, 0.14), transparent 44%),
+              radial-gradient(circle at 90% 96%, rgba(30, 58, 138, 0.22), transparent 52%),
+              #080B14;
+  color: var(--jc-gelo);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+.mobile-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ==========================================================================
+   1. HEADER SUPERIOR SLIM & BOTTOM NAVIGATION BAR
+   ========================================================================== */
+.m-topbar {
+  height: calc(var(--m-header-h) + var(--m-safe-top));
+  padding-top: var(--m-safe-top);
+  padding-left: 0.8rem;
+  padding-right: 0.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background: var(--m-bg-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(147, 83, 245, 0.14);
+  flex-shrink: 0;
+  z-index: 25;
+}
+
+.m-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  flex-shrink: 0;
+}
+
+.m-icon-btn:active {
+  transform: scale(0.94);
+  background: rgba(113, 56, 200, 0.18);
+  border-color: rgba(147, 83, 245, 0.45);
+  color: #ffffff;
+}
+
+.m-wa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.28rem 0.58rem;
+  border-radius: 9999px;
+  background: rgba(13, 22, 48, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.m-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.55);
+  flex-shrink: 0;
+}
+
+.m-status-dot.is-online {
+  background: #34d399;
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+}
+
+.m-status-dot.is-warn {
+  background: #fbbf24;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+}
+
+.m-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+body.mobile-in-chat .m-topbar,
+body.mobile-in-chat .m-bottom-nav {
+  display: none !important;
+}
+
+.mobile-body .secao:not(#secao-chat) {
+  padding-bottom: calc(var(--m-nav-h) + var(--m-safe-bottom) + 1.15rem) !important;
+}
+
+.mobile-body .secao.overflow-y-auto {
+  padding-left: 0.8rem !important;
+  padding-right: 0.8rem !important;
+  padding-top: 0.85rem !important;
+  -webkit-overflow-scrolling: touch;
+  overflow-x: hidden;
+}
+
+.m-bottom-nav {
+  position: fixed;
+  inset: auto 0 0 0;
+  height: calc(var(--m-nav-h) + var(--m-safe-bottom));
+  padding-bottom: var(--m-safe-bottom);
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: center;
+  background: var(--m-bg-glass);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(147, 83, 245, 0.16);
+  box-shadow: 0 -10px 28px rgba(4, 7, 15, 0.65);
+  z-index: 30;
+}
+
+.m-nav-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18rem;
+  height: 50px;
+  border-radius: 0.9rem;
+  color: #8892ab;
+  font-size: 0.66rem;
+  font-weight: 500;
+  transition: color 0.18s ease, background 0.18s ease, transform 0.12s ease;
+}
+
+.m-nav-btn:active {
+  transform: scale(0.95);
+}
+
+.m-nav-btn.active {
+  color: #f5f5f7;
+  font-weight: 600;
+}
+
+.m-nav-btn.active .m-nav-icon-wrap {
+  background: linear-gradient(135deg, rgba(113, 56, 200, 0.34), rgba(37, 99, 235, 0.26));
+  border-color: rgba(168, 127, 240, 0.45);
+  color: #e9d5ff;
+  box-shadow: 0 4px 16px -4px rgba(113, 56, 200, 0.55);
+}
+
+.m-nav-icon-wrap {
+  position: relative;
+  width: 42px;
+  height: 26px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+}
+
+.m-nav-badge {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #9353F5 0%, #2563EB 100%);
+  color: #ffffff;
+  font-size: 0.6rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(113, 56, 200, 0.6);
+}
+
+.m-nav-badge.hidden {
+  display: none;
+}
+
+.m-nav-dot {
+  position: absolute;
+  top: 2px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  border: 1.5px solid #0a0f1e;
+}
+
+/* ==========================================================================
+   2. DESIGN SYSTEM DE FORMULÁRIOS, CARDS, MODAIS E TABELAS MOBILE PREMIUM
+   ========================================================================== */
+.mobile-body .secao .title-jc {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+
+.mobile-body .secao .subtitle-jc {
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+/* Cards e containers proporcionais ao celular */
+.mobile-body .secao .card,
+.mobile-body .secao .ia-section-card {
+  background: var(--m-card-bg);
+  border-color: rgba(255, 255, 255, 0.085);
+  border-radius: 1rem;
+  padding: 0.95rem !important;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.mobile-body .secao .card.overflow-hidden {
+  padding: 0 !important;
+}
+
+.mobile-body .secao .ia-hero-card,
+.mobile-body .secao .upd-hero-card {
+  padding: 1rem !important;
+  border-radius: 1.1rem;
+}
+
+.mobile-body .upd-orb {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.88rem;
+}
+
+.mobile-body .upd-orb svg {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* Campos e botões com proporção uniforme (elimina contraste "input gigante vs botão minúsculo") */
+.mobile-body .field {
+  min-height: 42px;
+  padding: 0.52rem 0.78rem;
+  font-size: 16px !important; /* Impede zoom automático no iOS Safari */
+  line-height: 1.35;
+  border-radius: 0.75rem;
+  background: rgba(10, 14, 26, 0.92);
+  border-color: rgba(255, 255, 255, 0.11);
+  max-width: 100%;
+}
+
+.mobile-body textarea.field {
+  min-height: 82px;
+  padding: 0.62rem 0.78rem;
+  font-size: 15px !important;
+  line-height: 1.45;
+}
+
+.mobile-body select.field {
+  min-height: 42px;
+  padding-right: 1.8rem;
+}
+
+.mobile-body input[type="time"].field,
+.mobile-body input[type="number"].field {
+  min-height: 40px;
+}
+
+.mobile-body .secao .btn-primary,
+.mobile-body .secao .btn-secondary {
+  min-height: 38px;
+  font-size: 0.8rem;
+  border-radius: 0.75rem;
+  padding-left: 0.85rem;
+  padding-right: 0.85rem;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Badges proporcionais no Mobile (impede que "Aguardando resposta", setores ou canais ultrapassem a tela) */
+.mobile-body .badge {
+  font-size: 0.6rem !important;
+  line-height: 1.25;
+  padding: 0.08rem 0.42rem !important;
+  letter-spacing: 0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.mobile-body .badge-dept,
+.mobile-body .badge-business,
+.mobile-body .badge-group,
+.mobile-body .badge-instagram,
+.mobile-body .badge-facebook,
+.mobile-body .badge-olx {
+  font-size: 0.58rem !important;
+  line-height: 1.25;
+  padding: 0.06rem 0.38rem !important;
+  max-width: 108px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-body .badge-atendente {
+  font-size: 0.64rem;
+  max-width: 62%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Garante que avisos/badges longos em balões da IA quebrem linha com elegância dentro do container */
+.mobile-body #iaBriefingPanel,
+.mobile-body #iaAutoPreviewCard,
+.mobile-body #iaChatResultWrap,
+.mobile-body #iaChatRoutingBox,
+.mobile-body #chatIgWindowBanner {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mobile-body #iaBriefingPanel span,
+.mobile-body #iaAutoPreviewRouting span,
+.mobile-body #iaChatRoutingInfo span {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+/* Cabeçalhos de seções com título + botão principal: quebra limpa sem colar nem estourar */
+.mobile-body .secao > div > .flex.items-center.justify-between {
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 1rem !important;
+}
+
+/* Evita que linhas de Input + Botões (API key, Voz + Ouvir, Webhook, Import) esmaguem o campo */
+.mobile-body .secao .flex.gap-2:has(input),
+.mobile-body .secao .flex.items-center.gap-1\.5:has(select),
+.mobile-body .secao .flex.items-center.gap-2:has(input[type="file"]) {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mobile-body .secao .flex.gap-2:has(input) > input.field,
+.mobile-body .secao .flex.items-center.gap-1\.5:has(select) > select.field {
+  min-width: min(210px, 100%);
+  flex: 1 1 200px;
+}
+
+.mobile-body input[type="file"] {
+  max-width: 100%;
+  width: 100%;
+  font-size: 0.75rem;
+}
+
+/* Hero IA Humanizada & Atualizações: controles alinhados em linha limpa */
+.mobile-body #iaHeroCard > .flex {
+  gap: 0.85rem;
+}
+
+.mobile-body #iaHeroCard > .flex > .flex.items-center.gap-3 {
+  width: 100%;
+  justify-content: space-between;
+}
+
+/* Medidores de cota do Firebase: compactos e sem corte de texto em 360px */
+.mobile-body #secao-firebase .grid.grid-cols-3 {
+  gap: 0.45rem;
+}
+
+.mobile-body #secao-firebase .grid.grid-cols-3 > div {
+  padding: 0.6rem 0.55rem;
+  min-width: 0;
+}
+
+.mobile-body #secao-firebase .grid.grid-cols-3 > div > div:first-child {
+  font-size: 0.58rem;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.mobile-body #secao-firebase .grid.grid-cols-3 > div > div:last-child {
+  font-size: 0.98rem;
+}
+
+/* Grids de 2 colunas em formulários empilham em telas muito estreitas (<= 380px) */
+@media (max-width: 390px) {
+  .mobile-body #modalUsuario .grid.grid-cols-2,
+  .mobile-body #drawerPerfilContato .grid.grid-cols-2,
+  .mobile-body #updWindowTimes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Caixas secundárias (Grupos, Instagram, Facebook, OLX): header compacto */
+.mobile-body #secao-grupos > div:first-child,
+.mobile-body #secao-instagram-direct > div:first-child,
+.mobile-body #secao-facebook-messenger > div:first-child,
+.mobile-body #secao-olx-chat > div:first-child {
+  padding: 0.8rem 0.85rem !important;
+  gap: 0.55rem;
+}
+
+.mobile-body #secao-grupos > div:first-child .flex.items-center.gap-2,
+.mobile-body #secao-instagram-direct > div:first-child .flex.flex-wrap,
+.mobile-body #secao-facebook-messenger > div:first-child .flex.flex-wrap,
+.mobile-body #secao-olx-chat > div:first-child .flex.flex-wrap {
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.mobile-body #secao-instagram-direct select.field,
+.mobile-body #secao-facebook-messenger select.field,
+.mobile-body #secao-olx-chat select.field {
+  flex: 1 1 46%;
+  min-width: 0;
+}
+
+/* Sub-abas horizontais roláveis (IA Humanizada, Automações, Contatos, Suporte) */
+.mobile-body .ia-tabs-bar,
+.mobile-body .secao .flex.items-center.gap-2.border-b {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  gap: 0.35rem;
+  padding-bottom: 0.4rem;
+}
+
+.mobile-body .ia-tabs-bar::-webkit-scrollbar,
+.mobile-body .secao .flex.items-center.gap-2.border-b::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-body .ia-tab-btn,
+.mobile-body .auto-subtab {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  padding: 0.46rem 0.82rem;
+}
+
+/* Switches & Setting Rows proporcionais */
+.mobile-body .upd-setting-row {
+  padding: 0.8rem !important;
+  border-radius: 0.9rem;
+}
+
+/* Tabelas responsivas contidas no card sem estourar a tela */
+.mobile-body .clean-table {
+  font-size: 0.78rem;
+}
+
+.mobile-body .clean-table thead th {
+  padding: 0.65rem 0.7rem;
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.mobile-body .clean-table tbody td {
+  padding: 0.68rem 0.7rem;
+  vertical-align: middle;
+}
+
+/* Dashboard Mobile: KPIs 2 colunas e gráfico 24h rolável sem espremer barras */
+.mobile-body #secao-dashboard .grid.lg\:grid-cols-5 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.mobile-body #secao-dashboard .grid.lg\:grid-cols-5 > .card:last-child {
+  grid-column: span 2;
+}
+
+.mobile-body #secao-dashboard .kpi-value {
+  font-size: 1.55rem;
+}
+
+.mobile-body #dashHorariosPico {
+  overflow-x: auto;
+  grid-template-columns: repeat(24, minmax(18px, 1fr));
+  padding-bottom: 0.35rem;
+}
+
+/* Grade de horários de Automações + Cards de Regras, Respostas Rápidas e Backups responsivos */
+.mobile-body #autoGradeHorarios > div,
+.mobile-body #autoGradeHorarios .grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.mobile-body #autoGradeHorarios label {
+  min-width: 0 !important;
+  flex: 1 1 110px;
+}
+
+.mobile-body #listaAutomacoes > .card > .flex,
+.mobile-body #listaRapidas > .card > .flex,
+.mobile-body #listaBackups > .card,
+.mobile-body #listaBackups > div {
+  flex-wrap: wrap;
+  row-gap: 0.55rem;
+}
+
+.mobile-body #listaAutomacoes .shrink-0,
+.mobile-body #listaRapidas .shrink-0,
+.mobile-body #listaBackups .shrink-0 {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.mobile-body #listaAtendentes > div {
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+}
+
+/* Modais convertidos em Bottom Sheets Mobile-First (corpo rolável + rodapé acessível) */
+.mobile-body #modalUsuario,
+.mobile-body #modalDepto,
+.mobile-body #modalRapido,
+.mobile-body #modalAutomacao,
+.mobile-body #modalSimulador,
+.mobile-body #modalCargo,
+.mobile-body #modalRepHistorico {
+  align-items: flex-end !important;
+  justify-content: center;
+  padding: 0 !important;
+}
+
+.mobile-body #modalUsuario > .card,
+.mobile-body #modalDepto > .card,
+.mobile-body #modalRapido > .card,
+.mobile-body #modalAutomacao > .card,
+.mobile-body #modalSimulador > .card,
+.mobile-body #modalCargo > .card,
+.mobile-body #modalRepHistorico > .card {
+  width: 100% !important;
+  max-width: 100% !important;
+  max-height: 88dvh !important;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 1.5rem 1.5rem 0 0 !important;
+  border-bottom: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-top: 1px solid rgba(147, 83, 245, 0.38) !important;
+  background: var(--m-surface-sheet) !important;
+  padding: 1.15rem 1rem calc(1rem + var(--m-safe-bottom)) !important;
+  animation: mSheetUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ==========================================================================
+   3. CAIXA DE CONVERSAS MOBILE CLEAN
+   ========================================================================== */
+.m-chips-row {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 2px;
+}
+
+.m-chips-row::-webkit-scrollbar {
+  display: none;
+}
+
+.m-chip {
+  flex-shrink: 0;
+  padding: 0.32rem 0.72rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #9ea5b8;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: all 0.16s ease;
+}
+
+.m-chip.active {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(113, 56, 200, 0.42), rgba(37, 99, 235, 0.32));
+  border-color: rgba(168, 127, 240, 0.52);
+  box-shadow: 0 4px 14px -6px rgba(113, 56, 200, 0.6);
+}
+
+.m-inbox-head {
+  padding: 0.65rem 0.8rem 0.55rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(11, 15, 28, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.mobile-body #buscaConversa {
+  min-height: 38px;
+  padding-top: 0.42rem;
+  padding-bottom: 0.42rem;
+  border-radius: 0.85rem;
+}
+
+.mobile-body .conversa-item {
+  padding: 0.72rem 0.78rem !important;
+  border-radius: 0.95rem;
+  background: rgba(15, 22, 42, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  max-width: 100%;
+  overflow: hidden;
+  gap: 0.62rem !important;
+}
+
+.mobile-body .conversa-item:active {
+  background: rgba(113, 56, 200, 0.16);
+  border-color: rgba(147, 83, 245, 0.35);
+}
+
+/* Evita que badges longos ("Aguardando resposta" + setor) esmaguem o nome do contato ou estourem o card */
+.mobile-body #listaConversas .conversa-item > .flex-1 > div:first-child,
+.mobile-body #listaGrupos .conversa-item > .flex-1 > div:first-child {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+  column-gap: 0.35rem;
+  align-items: center;
+}
+
+.mobile-body #listaConversas .conversa-item > .flex-1 > div:first-child > div:first-child,
+.mobile-body #listaGrupos .conversa-item > .flex-1 > div:first-child > div:first-child {
+  flex: 1 1 128px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mobile-body #listaConversas .conversa-item > .flex-1 > div:first-child > div:last-child,
+.mobile-body #listaGrupos .conversa-item > .flex-1 > div:first-child > div:last-child {
+  flex-wrap: wrap;
+  flex-shrink: 1 !important;
+  max-width: 100%;
+  gap: 0.25rem;
+}
+
+.mobile-body #listaConversas .conversa-item > .flex-1 > div:nth-child(2) > div:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mobile-body #listaConversas .conversa-item > .flex-1 > div:nth-child(2) span.inline-flex {
+  display: inline-flex;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Caixas externas (Instagram, Facebook, OLX): quebra elegante sem espremer o nome */
+.mobile-body #listaConversasIG .conversa-item,
+.mobile-body #listaConversasFB .conversa-item,
+.mobile-body #listaConversasOLX .conversa-item {
+  flex-wrap: wrap;
+  row-gap: 0.42rem;
+}
+
+.mobile-body #listaConversasIG .conversa-item > div:first-child,
+.mobile-body #listaConversasFB .conversa-item > div:first-child,
+.mobile-body #listaConversasOLX .conversa-item > div:first-child {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+.mobile-body #listaConversasIG .conversa-item > div:last-child,
+.mobile-body #listaConversasFB .conversa-item > div:last-child,
+.mobile-body #listaConversasOLX .conversa-item > div:last-child {
+  flex-wrap: wrap;
+  flex-shrink: 1 !important;
+  max-width: 100%;
+  gap: 0.35rem;
+}
+
+/* ==========================================================================
+   4. CHAT MOBILE ULTRA-SLIM (HEADER 50PX, BOLHAS SLIM, COMPOSITOR PÍLULA)
+   ========================================================================== */
+.m-chat-header {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  min-height: calc(var(--m-chat-header-h) + var(--m-safe-top));
+  padding-top: var(--m-safe-top);
+  padding-left: 0.4rem;
+  padding-right: 0.45rem;
+  background: linear-gradient(180deg, rgba(13, 22, 48, 0.97) 0%, rgba(11, 15, 27, 0.95) 100%);
+  border-bottom: 1px solid rgba(147, 83, 245, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  z-index: 20;
+}
+
+.m-chat-header-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.75rem;
+}
+
+.mobile-body #chatCabecalhoAvatar > div,
+.mobile-body #chatCabecalhoAvatar img {
+  width: 34px !important;
+  height: 34px !important;
+}
+
+/* Mantém #chatStatusConv ("Aguardando resposta", "Aguardando cliente", etc.) sempre contido no cabeçalho do chat */
+.mobile-body #chatStatusConv {
+  font-size: 0.56rem !important;
+  line-height: 1.22 !important;
+  padding: 0.08rem 0.38rem !important;
+  letter-spacing: 0.015em !important;
+  max-width: min(124px, 56vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+
+.mobile-body #chatCabecalhoSubtitulo {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-body #listaMensagens {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.mobile-body .msg-list {
+  padding: 0.65rem 0.65rem 0.45rem;
+  gap: 0.42rem;
+}
+
+.mobile-body .msg {
+  max-width: min(84%, calc(100vw - 2.4rem));
+  min-width: 0;
+  padding: 0.48rem 0.76rem;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.42;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.mobile-body .msg * {
+  max-width: 100%;
+}
+
+.mobile-body .msg a,
+.mobile-body .msg code,
+.mobile-body .msg pre {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.mobile-body .msg-in {
+  background: linear-gradient(160deg, #151E38 0%, #111626 100%);
+  border-color: rgba(255, 255, 255, 0.075);
+  border-bottom-left-radius: 4px;
+}
+
+.mobile-body .msg-out {
+  background: linear-gradient(135deg, #7138C8 0%, #4C249E 58%, #1E3A8A 100%);
+  border: 1px solid rgba(168, 127, 240, 0.25);
+  border-bottom-right-radius: 4px;
+}
+
+/* Player de áudio e mídias proporcionais em telas de 360px */
+.mobile-body .wa-audio-player {
+  min-width: min(198px, 66vw);
+  max-width: 100%;
+  gap: 0.5rem;
+  padding: 0.2rem 0.1rem;
+}
+
+.mobile-body .wa-audio-play {
+  width: 32px;
+  height: 32px;
+}
+
+.mobile-body .msg img,
+.mobile-body .msg video {
+  max-width: 100% !important;
+  max-height: 44dvh;
+  border-radius: 0.7rem;
+}
+
+/* Compositor Slim Pílula de 1 linha */
+.m-composer-wrap {
+  padding: 0.38rem 0.5rem calc(0.42rem + var(--m-safe-bottom));
+  background: rgba(9, 13, 24, 0.97);
+  border-top: 1px solid rgba(147, 83, 245, 0.14);
+  flex-shrink: 0;
+  z-index: 22;
+}
+
+.m-composer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.m-composer-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.m-composer-ia-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(113, 56, 200, 0.26), rgba(37, 99, 235, 0.22));
+  border: 1px solid rgba(168, 127, 240, 0.45);
+  color: #e9d5ff;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, filter 0.15s ease;
+}
+
+.m-composer-ia-btn:active {
+  transform: scale(0.93);
+  filter: brightness(1.15);
+}
+
+.mobile-body #inputMsg {
+  min-height: 38px;
+  padding: 0.42rem 0.85rem;
+  border-radius: 9999px;
+  font-size: 16px;
+  line-height: 1.3;
+  background: rgba(16, 23, 44, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.mobile-body #btnMicrofone,
+.mobile-body #btnEnviar {
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  padding: 0;
+}
+
+.mobile-body #barraGravacao {
+  padding: 0.3rem 0.45rem;
+  gap: 0.35rem;
+  border-radius: 9999px;
+}
+
+.mobile-body .rec-waveform {
+  height: 24px;
+  padding: 0 0.2rem;
+}
+
+/* ==========================================================================
+   5. VERSÃO MOBILE DEDICADA DOS BALÕES & NOTIFICAÇÕES DA IA HUMANIZADA
+   ========================================================================== */
+
+/* 5.1 Notificação de Repasse da IA (#iaBriefingPanel) — Pílula Slim + Card Expansível */
+.mobile-body #iaBriefingPanel {
+  margin: 0.35rem 0.55rem 0 !important;
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, rgba(16, 24, 52, 0.96) 0%, rgba(113, 56, 200, 0.16) 100%);
+  border: 1px solid rgba(168, 127, 240, 0.36);
+  box-shadow: 0 8px 22px -10px rgba(4, 7, 18, 0.75);
+  z-index: 18;
+  max-width: calc(100% - 1.1rem);
+}
+
+.mobile-body #iaBriefingPanel.has-alert {
+  background: linear-gradient(135deg, rgba(48, 22, 14, 0.95) 0%, rgba(18, 20, 34, 0.96) 100%);
+  border-color: rgba(251, 146, 60, 0.5);
+}
+
+.mobile-body #iaBriefingPanel.is-briefing-collapsed {
+  max-height: 46px;
+  overflow: hidden;
+}
+
+.mobile-body #iaBriefingPanel.is-briefing-expanded {
+  max-height: 48dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mobile-body .m-brief-pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.42rem 0.6rem;
+  min-height: 40px;
+}
+
+.mobile-body .m-brief-pill-text {
+  font-size: 0.74rem;
+  color: #e2e8f0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-body #iaBriefingPanel .btn-primary,
+.mobile-body #iaBriefingPanel .btn-secondary {
+  min-height: 32px;
+  font-size: 0.72rem;
+  padding: 0.25rem 0.6rem;
+}
+
+/* 5.2 Balões de Autocomplete da IA (#iaAutocompleteWrap) — Dark Shadow + Navy + Purple */
+.mobile-body #iaAutocompleteWrap {
+  margin-bottom: 0.4rem !important;
+  border-radius: 0.9rem;
+  background: rgba(11, 18, 38, 0.96);
+  border: 1px solid rgba(147, 83, 245, 0.36);
+  padding: 0.38rem 0.55rem 0.45rem;
+  box-shadow: 0 10px 26px rgba(4, 7, 18, 0.65);
+}
+
+.mobile-body #iaAutocompleteWrap .ia-ac-header {
+  margin-bottom: 0.32rem;
+}
+
+.mobile-body #iaAutocompleteList {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 1px;
+}
+
+.mobile-body #iaAutocompleteList::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-body .ia-ac-bubble {
+  flex: 0 0 auto;
+  max-width: 76vw;
+  background: linear-gradient(135deg, rgba(20, 34, 74, 0.96) 0%, rgba(113, 56, 200, 0.32) 100%) !important;
+  color: #f5f5f7 !important;
+  font-size: 0.76rem;
+  font-weight: 500;
+  line-height: 1.32;
+  padding: 0.42rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(168, 127, 240, 0.42) !important;
+  box-shadow: 0 4px 12px rgba(7, 11, 24, 0.45) !important;
+  animation: none !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mobile-body .ia-ac-bubble.active {
+  background: linear-gradient(135deg, rgba(113, 56, 200, 0.52) 0%, rgba(37, 99, 235, 0.44) 100%) !important;
+  border-color: rgba(196, 181, 253, 0.78) !important;
+  box-shadow: 0 0 0 1px rgba(168, 127, 240, 0.45), 0 6px 16px rgba(113, 56, 200, 0.35) !important;
+}
+
+.mobile-body .ia-ac-loading {
+  background: rgba(20, 34, 74, 0.92) !important;
+  color: #d8b4fe !important;
+  border: 1px solid rgba(147, 83, 245, 0.38) !important;
+  border-radius: 9999px;
+  padding: 0.34rem 0.7rem;
+  font-size: 0.72rem;
+  animation: none !important;
+}
+
+.mobile-body .ia-ac-tab-tag,
+.mobile-body .ia-ac-thought-dots {
+  display: none !important;
+}
+
+/* 5.3 Preview de Resposta Automática da IA (#iaAutoPreviewCard) — Slim & Controlado */
+.mobile-body #iaAutoPreviewCard {
+  margin-bottom: 0.42rem !important;
+  border-radius: 0.95rem;
+  background: linear-gradient(145deg, rgba(16, 24, 52, 0.97) 0%, rgba(11, 14, 26, 0.98) 100%);
+  border: 1px solid rgba(168, 127, 240, 0.42);
+}
+
+.mobile-body #iaAutoPreviewCard > .p-3 {
+  padding: 0.62rem 0.72rem !important;
+}
+
+.mobile-body #iaAutoPreviewText {
+  max-height: 82px;
+  overflow-y: auto;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  padding: 0.42rem 0.6rem;
+}
+
+.mobile-body .ia-auto-preview-bar {
+  height: 2.5px;
+}
+
+/* 5.4 Copiloto IA Bottom Sheet (#painelCopilotoIA) — 3 zonas com rodapé fixo */
+.mobile-body #painelCopilotoIA {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 48;
+  margin: 0 !important;
+  max-height: 82dvh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.4rem 1.4rem 0 0;
+  border: none;
+  border-top: 1px solid rgba(168, 127, 240, 0.48);
+  background: var(--m-surface-sheet);
+  box-shadow: 0 -20px 55px rgba(4, 7, 18, 0.9);
+  padding: 0 !important;
+  animation: mSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  overflow: hidden;
+}
+
+.mobile-body #painelCopilotoIA.hidden {
+  display: none !important;
+}
+
+.m-ia-sheet-head {
+  padding: 0.2rem 0.95rem 0.65rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.m-ia-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.75rem 0.95rem;
+}
+
+.m-ia-sheet-footer {
+  padding: 0.6rem 0.95rem calc(0.65rem + var(--m-safe-bottom));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(9, 13, 25, 0.96);
+  flex-shrink: 0;
+}
+
+.m-ia-sheet-footer:not(:has(#iaChatResultBtns:not(.hidden))) {
+  display: none;
+}
+
+.m-ia-actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.m-ia-action-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.52rem 0.55rem;
+  border-radius: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
+}
+
+/* 5.5 Notificações Toast Slim no Mobile (sem cobrir compositor ou empilhar demais) */
+.mobile-body .jc-toast-stack {
+  top: calc(var(--m-safe-top) + 0.45rem);
+  left: 0.6rem;
+  right: 0.6rem;
+  width: auto;
+  max-width: none;
+  gap: 0.42rem;
+  z-index: 65;
+}
+
+.mobile-body .jc-toast {
+  border-radius: 0.95rem;
+  padding: 0.62rem 0.78rem 0.72rem;
+  max-height: 98px;
+  background: linear-gradient(135deg, rgba(16, 26, 56, 0.94) 0%, rgba(12, 16, 28, 0.96) 100%);
+  border: 1px solid rgba(147, 83, 245, 0.35);
+}
+
+.mobile-body .jc-toast-visible {
+  padding: 0.62rem 0.78rem 0.72rem;
+  max-height: 98px;
+}
+
+.mobile-body .jc-toast .w-10.h-10 {
+  width: 2rem;
+  height: 2rem;
+  font-size: 0.75rem;
+}
+
+.mobile-body.mobile-in-chat .jc-toast-preview {
+  -webkit-line-clamp: 1;
+}
+
+/* ==========================================================================
+   6. BOTTOM SHEETS COMPARTILHADOS & OVERLAYS SEM SOBREPOSIÇÃO
+   ========================================================================== */
+.m-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 15, 0.72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 44;
+  animation: mFadeIn 0.18s ease both;
+}
+
+.m-sheet {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 48;
+  max-height: 84dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--m-surface-sheet);
+  border-top: 1px solid rgba(147, 83, 245, 0.36);
+  border-radius: 1.4rem 1.4rem 0 0;
+  box-shadow: 0 -18px 50px rgba(3, 6, 15, 0.85);
+  padding-bottom: calc(0.75rem + var(--m-safe-bottom));
+  animation: mSheetUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  overflow: hidden;
+}
+
+.m-sheet.hidden {
+  display: none !important;
+}
+
+.m-sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0.5rem auto 0.3rem;
+  flex-shrink: 0;
+}
+
+/* Popovers de Emoji e Respostas Rápidas posicionados sem sobrepor compositor */
+.mobile-body #painelEmoji {
+  position: fixed;
+  left: 0.55rem;
+  right: 0.55rem;
+  bottom: calc(3.85rem + var(--m-safe-bottom));
+  width: auto;
+  max-width: none;
+  max-height: 44dvh;
+  overflow-y: auto;
+  z-index: 46;
+}
+
+.mobile-body #painelRapido {
+  max-height: 34dvh;
+  overflow-y: auto;
+  border-radius: 0.9rem;
+}
+
+.mobile-body #previewAnexo {
+  max-height: 32dvh;
+  overflow-y: auto;
+}
+
+/* Drawer de Perfil do Cliente em Full-Sheet Mobile */
+.mobile-body .contact-drawer,
+.mobile-body #drawerPerfilContato {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  z-index: 54;
+  background: #0A0E1C;
+}
+
+.m-more-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.52rem;
+}
+
+.m-more-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.68rem 0.72rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  text-align: left;
+  color: #f5f5f7;
+  min-width: 0;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.m-more-tile:active {
+  transform: scale(0.97);
+  background: rgba(113, 56, 200, 0.18);
+  border-color: rgba(147, 83, 245, 0.45);
+}
+
+.m-more-tile-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 0.7rem;
+  background: rgba(13, 22, 48, 0.9);
+  border: 1px solid rgba(147, 83, 245, 0.25);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.m-action-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.72rem 0.9rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #f5f5f7;
+  font-size: 0.84rem;
+  font-weight: 500;
+}
+
+.m-action-row.hidden {
+  display: none !important;
+}
+
+@keyframes mSheetUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-sheet,
+  .m-sheet-backdrop,
+  .mobile-body #painelCopilotoIA,
+  .mobile-body #modalUsuario > .card,
+  .mobile-body #modalDepto > .card,
+  .mobile-body #modalRapido > .card,
+  .mobile-body #modalAutomacao > .card,
+  .mobile-body #modalSimulador > .card {
+    animation: none !important;
+  }
+}

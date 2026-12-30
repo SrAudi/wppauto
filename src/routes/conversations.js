@@ -11,6 +11,8 @@ const router = express.Router();
 const { authenticate, authorize, getAuthDeps } = require('../middleware/auth');
 const { UPLOAD_DIR } = require('../middleware/upload');
 const aiAutoReply = require('../services/ai-auto-reply');
+const reputationService = require('../services/reputation');
+const slaMonitor = require('../services/sla-monitor');
 
 let customUploadDir = null;
 function setUploadDirForTest(dir) {
@@ -61,6 +63,29 @@ function removeMediaFilesBestEffort(mediaPaths) {
 }
 
 router.use(authenticate);
+
+// GET /api/conversations/counts — contadores leves por canal em 1 única chamada (economia de leituras Firestore)
+router.get('/counts', authorize('conversations.view'), async (req, res) => {
+  try {
+    const { db } = getAuthDeps();
+    const all = await db.conversations.listWithRelations({});
+    const counts = { whatsapp: 0, instagram: 0, facebook: 0, olx: 0, total: 0 };
+    for (const c of all) {
+      if (!c || c.status === 'resolvida') continue;
+      const unread = Math.max(0, Math.floor(Number(c.unread_count) || 0));
+      if (unread <= 0) continue;
+      const ch = getConvChannel(c);
+      if (Object.prototype.hasOwnProperty.call(counts, ch)) {
+        counts[ch] += unread;
+      }
+      counts.total += unread;
+    }
+    return res.json({ error: null, counts });
+  } catch (err) {
+    console.error('[conversations] Erro ao carregar contadores:', err);
+    return res.status(500).json({ error: 'erro_interno', message: 'Erro ao carregar contadores' });
+  }
+});
 
 function sameId(a, b) {
   return a != null && b != null && String(a) === String(b);
@@ -441,6 +466,7 @@ async function handleAssign(rawId, assigned_user_id, req, res) {
   const acao = (antes === null || antes === '') ? 'assumir' : 'transferir';
   aiAutoReply.cancelAutoReply(id, global.__io || null);
   aiAutoReply.cancelInactivityFarewell(id);
+  slaMonitor.untrackConversation(id);
   const atualizada = await db.conversations.assignTransactional(id, alvo, acao);
   if (!atualizada) {
     return res.status(404).json({ error: 'não_encontrado', message: 'Conversa não encontrada' });
@@ -511,6 +537,7 @@ router.post('/:id/close', authorize('conversations.close'), async (req, res) => 
     const now = Date.now();
     aiAutoReply.cancelAutoReply(id, global.__io || null);
     aiAutoReply.cancelInactivityFarewell(id);
+    slaMonitor.untrackConversation(id);
     await db.conversations.update(id, {
       status: 'resolvida',
       fechado_em: now,
@@ -540,6 +567,18 @@ router.post('/:id/close', authorize('conversations.close'), async (req, res) => 
       global.__io.emit('conversation:status_changed', payload);
       global.__io.to(id).emit('conversation:status_changed', payload);
     }
+
+    // Dispara avaliação de reputação em segundo plano (assíncrona, econômica em tokens/Firestore)
+    setImmediate(() => {
+      reputationService.evaluateClosedConversation({
+        conversation: { ...c, status: 'resolvida', fechado_em: now },
+        closedBy: req.user,
+        db,
+        io: global.__io || null,
+      }).catch((err) => {
+        console.warn('[reputation] Falha ao avaliar conversa encerrada:', err && err.message ? err.message : err);
+      });
+    });
 
     return res.json({ error: null, message: 'Conversa encerrada' });
   } catch (err) {
@@ -571,6 +610,13 @@ router.post('/:id/reopen', authorize('conversations.close'), async (req, res) =>
       ai_auto_reply_last_activity_at: null,
       triage_state: null,
       fechado_em: null,
+      ultimo_atendimento_em: now,
+    });
+    slaMonitor.trackConversation({
+      ...c,
+      status: 'pendente',
+      assigned_user_id: null,
+      ai_auto_reply: false,
       ultimo_atendimento_em: now,
     });
 

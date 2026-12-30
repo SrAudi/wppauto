@@ -119,6 +119,14 @@ const DEFAULT_CONFIG = {
   auto_reply_inactivity_minutes: 5, // minutos sem mensagem do cliente até enviar despedida e desligar modo automático (0 = desativado, 1..1440)
   auto_reply_farewell_message: 'Olá {{nome}}! Como não recebemos resposta nos últimos minutos, estou encerrando o atendimento automático por aqui. Se precisar de algo mais, é só enviar uma nova mensagem!',
   auto_reply_inactivity_action: 'pending', // 'pending' (mantém na fila do departamento) | 'close' (encerra como resolvida)
+  // Áudio com Gemini (TTS)
+  tts_enabled: false,
+  tts_model: 'gemini-3.8-flash-lite-tts',
+  tts_voice: 'Aoede',
+  tts_style: 'acolhedor',
+  tts_max_chars: 450,
+  tts_auto_mode: 'off', // 'off' | 'mirror' | 'always'
+  tts_hybrid_copyable: true,
 };
 
 function normalizeModel(raw) {
@@ -187,6 +195,14 @@ function normalizeConfig(raw = {}) {
   const rawInactivity = hasInactivity ? Number(src.auto_reply_inactivity_minutes) : DEFAULT_CONFIG.auto_reply_inactivity_minutes;
   const inactivityAction = String(src.auto_reply_inactivity_action || DEFAULT_CONFIG.auto_reply_inactivity_action).trim().toLowerCase();
   const orchMode = String(src.orchestration_mode || DEFAULT_CONFIG.orchestration_mode).trim();
+  const allowedTtsModels = ['gemini-3.8-flash-lite-tts', 'gemini-2.5-flash-preview-tts'];
+  const allowedTtsVoices = ['Aoede', 'Kore', 'Zephyr', 'Puck', 'Charon', 'Fenrir'];
+  const allowedTtsAutoModes = ['off', 'mirror', 'always'];
+  const rawTtsModel = String(src.tts_model || DEFAULT_CONFIG.tts_model).trim();
+  const rawTtsVoice = String(src.tts_voice || DEFAULT_CONFIG.tts_voice).trim();
+  const rawTtsAutoMode = String(src.tts_auto_mode || DEFAULT_CONFIG.tts_auto_mode).trim().toLowerCase();
+  const hasTtsMaxChars = src.tts_max_chars !== undefined && src.tts_max_chars !== null && String(src.tts_max_chars).trim() !== '';
+  const rawTtsMaxChars = hasTtsMaxChars ? Number(src.tts_max_chars) : DEFAULT_CONFIG.tts_max_chars;
   return {
     enabled: Boolean(src.enabled),
     api_key: typeof src.api_key === 'string' ? src.api_key.trim() : '',
@@ -230,6 +246,15 @@ function normalizeConfig(raw = {}) {
     auto_reply_inactivity_action: ['pending', 'close'].includes(inactivityAction)
       ? inactivityAction
       : DEFAULT_CONFIG.auto_reply_inactivity_action,
+    tts_enabled: Boolean(src.tts_enabled),
+    tts_model: allowedTtsModels.includes(rawTtsModel) ? rawTtsModel : DEFAULT_CONFIG.tts_model,
+    tts_voice: allowedTtsVoices.includes(rawTtsVoice) ? rawTtsVoice : DEFAULT_CONFIG.tts_voice,
+    tts_style: normalizeTone(src.tts_style || src.tone || DEFAULT_CONFIG.tts_style),
+    tts_max_chars: Number.isFinite(rawTtsMaxChars)
+      ? Math.max(120, Math.min(900, Math.floor(rawTtsMaxChars)))
+      : DEFAULT_CONFIG.tts_max_chars,
+    tts_auto_mode: allowedTtsAutoModes.includes(rawTtsAutoMode) ? rawTtsAutoMode : DEFAULT_CONFIG.tts_auto_mode,
+    tts_hybrid_copyable: src.tts_hybrid_copyable === undefined ? true : Boolean(src.tts_hybrid_copyable),
     updated_at: src.updated_at || null,
     updated_by: src.updated_by || null,
   };
@@ -306,6 +331,13 @@ function sanitizeConfigForClient(rawConfig) {
     auto_reply_inactivity_minutes: cfg.auto_reply_inactivity_minutes,
     auto_reply_farewell_message: cfg.auto_reply_farewell_message,
     auto_reply_inactivity_action: cfg.auto_reply_inactivity_action,
+    tts_enabled: cfg.tts_enabled,
+    tts_model: cfg.tts_model,
+    tts_voice: cfg.tts_voice,
+    tts_style: cfg.tts_style,
+    tts_max_chars: cfg.tts_max_chars,
+    tts_auto_mode: cfg.tts_auto_mode,
+    tts_hybrid_copyable: cfg.tts_hybrid_copyable,
     updated_at: cfg.updated_at,
   };
 }

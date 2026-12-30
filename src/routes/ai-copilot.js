@@ -6,9 +6,13 @@
  */
 
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 const { authenticate, authorize, getAuthDeps } = require('../middleware/auth');
 const gemini = require('../services/gemini-copilot');
+const geminiTts = require('../services/gemini-tts');
+const audioEncoder = require('../utils/audio-encoder');
 const aiAutoReply = require('../services/ai-auto-reply');
 const { normalizeGlobalDelayMax } = require('../utils/anti-ban-delay');
 const wa = require('../wa');
@@ -76,6 +80,13 @@ router.get('/status', authorize('ai.use'), async (req, res) => {
         auto_reply_inactivity_minutes: cfg.auto_reply_inactivity_minutes,
         auto_reply_farewell_message: cfg.auto_reply_farewell_message,
         auto_reply_inactivity_action: cfg.auto_reply_inactivity_action,
+        tts_enabled: cfg.tts_enabled,
+        tts_model: cfg.tts_model,
+        tts_voice: cfg.tts_voice,
+        tts_style: cfg.tts_style,
+        tts_max_chars: cfg.tts_max_chars,
+        tts_auto_mode: cfg.tts_auto_mode,
+        tts_hybrid_copyable: cfg.tts_hybrid_copyable,
       },
     });
   } catch (err) {
@@ -100,6 +111,9 @@ router.get('/config', authorize('ai.manage'), async (req, res) => {
       allowed_models: gemini.ALLOWED_MODELS,
       allowed_tones: Object.keys(gemini.ALLOWED_TONES),
       allowed_channels: gemini.ALLOWED_CHANNELS,
+      allowed_tts_models: geminiTts.ALLOWED_TTS_MODELS,
+      allowed_tts_voices: geminiTts.ALLOWED_VOICES,
+      allowed_tts_auto_modes: geminiTts.ALLOWED_TTS_AUTO_MODES,
     });
   } catch (err) {
     console.error('[ai-copilot] Erro ao carregar config:', err);
@@ -116,6 +130,12 @@ router.put('/config', authorize('ai.manage'), async (req, res) => {
 
     if (body.model !== undefined && !gemini.ALLOWED_MODELS.includes(String(body.model).trim())) {
       return res.status(400).json({ error: 'modelo_invalido', message: 'Modelo Gemini selecionado não é permitido.' });
+    }
+    if (body.tts_model !== undefined && !geminiTts.ALLOWED_TTS_MODELS.includes(String(body.tts_model).trim())) {
+      return res.status(400).json({ error: 'modelo_tts_invalido', message: 'Modelo Gemini TTS selecionado não é permitido.' });
+    }
+    if (body.tts_voice !== undefined && !geminiTts.ALLOWED_VOICE_IDS.includes(String(body.tts_voice).trim())) {
+      return res.status(400).json({ error: 'voz_invalida', message: 'Voz Gemini selecionada não é permitida.' });
     }
 
     const patch = {
@@ -181,6 +201,27 @@ router.put('/config', authorize('ai.manage'), async (req, res) => {
       auto_reply_inactivity_action: body.auto_reply_inactivity_action !== undefined
         ? gemini.normalizeConfig({ auto_reply_inactivity_action: body.auto_reply_inactivity_action }).auto_reply_inactivity_action
         : gemini.normalizeConfig(prev).auto_reply_inactivity_action,
+      tts_enabled: body.tts_enabled !== undefined
+        ? Boolean(body.tts_enabled)
+        : gemini.normalizeConfig(prev).tts_enabled,
+      tts_model: body.tts_model !== undefined
+        ? geminiTts.normalizeTtsModel(body.tts_model)
+        : gemini.normalizeConfig(prev).tts_model,
+      tts_voice: body.tts_voice !== undefined
+        ? geminiTts.normalizeVoice(body.tts_voice)
+        : gemini.normalizeConfig(prev).tts_voice,
+      tts_style: body.tts_style !== undefined
+        ? geminiTts.normalizeTtsStyle(body.tts_style)
+        : gemini.normalizeConfig(prev).tts_style,
+      tts_max_chars: body.tts_max_chars !== undefined
+        ? gemini.normalizeConfig({ tts_max_chars: body.tts_max_chars }).tts_max_chars
+        : gemini.normalizeConfig(prev).tts_max_chars,
+      tts_auto_mode: body.tts_auto_mode !== undefined
+        ? gemini.normalizeConfig({ tts_auto_mode: body.tts_auto_mode }).tts_auto_mode
+        : gemini.normalizeConfig(prev).tts_auto_mode,
+      tts_hybrid_copyable: body.tts_hybrid_copyable !== undefined
+        ? Boolean(body.tts_hybrid_copyable)
+        : gemini.normalizeConfig(prev).tts_hybrid_copyable,
       updated_by: req.user.id,
       updated_at: Date.now(),
     };
@@ -253,6 +294,12 @@ router.post('/test-connection', authorize('ai.manage'), async (req, res) => {
     if (body.model !== undefined && !gemini.ALLOWED_MODELS.includes(String(body.model).trim())) {
       return res.status(400).json({ error: 'modelo_invalido', message: 'Modelo Gemini selecionado não é permitido.' });
     }
+    if (body.tts_model !== undefined && !geminiTts.ALLOWED_TTS_MODELS.includes(String(body.tts_model).trim())) {
+      return res.status(400).json({ error: 'modelo_tts_invalido', message: 'Modelo Gemini TTS selecionado não é permitido.' });
+    }
+    if (body.tts_voice !== undefined && !geminiTts.ALLOWED_VOICE_IDS.includes(String(body.tts_voice).trim())) {
+      return res.status(400).json({ error: 'voz_invalida', message: 'Voz Gemini selecionada não é permitida.' });
+    }
 
     const apiKey = (typeof body.api_key === 'string' && body.api_key.trim())
       ? body.api_key.trim()
@@ -286,6 +333,12 @@ router.post('/test-prompt', authorize('ai.manage'), async (req, res) => {
     }
     if (body.model !== undefined && !gemini.ALLOWED_MODELS.includes(String(body.model).trim())) {
       return res.status(400).json({ error: 'modelo_invalido', message: 'Modelo Gemini selecionado não é permitido.' });
+    }
+    if (body.tts_model !== undefined && !geminiTts.ALLOWED_TTS_MODELS.includes(String(body.tts_model).trim())) {
+      return res.status(400).json({ error: 'modelo_tts_invalido', message: 'Modelo Gemini TTS selecionado não é permitido.' });
+    }
+    if (body.tts_voice !== undefined && !geminiTts.ALLOWED_VOICE_IDS.includes(String(body.tts_voice).trim())) {
+      return res.status(400).json({ error: 'voz_invalida', message: 'Voz Gemini selecionada não é permitida.' });
     }
 
     const [saved, departments, autoSettings] = await Promise.all([
@@ -780,6 +833,157 @@ router.post('/autocomplete', authorize('ai.use'), async (req, res) => {
   } catch (err) {
     const status = err && err.statusCode ? err.statusCode : 502;
     return res.status(status).json({ error: 'erro_gemini', message: err.message || 'Erro ao gerar autocomplete com Gemini.' });
+  }
+});
+
+// POST /api/ai/tts/preview — gera amostra de voz para o Estúdio de Voz (admin / ai.manage)
+router.post('/tts/preview', authorize('ai.manage'), async (req, res) => {
+  try {
+    const { db } = getAuthDeps();
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const saved = (await db.channelConfigs.get(CONFIG_DOC_ID)) || {};
+    const resolvedSaved = gemini.resolveEffectiveConfig(saved);
+
+    const apiKey = (typeof body.api_key === 'string' && body.api_key.trim())
+      ? body.api_key.trim()
+      : String(resolvedSaved.api_key || '').trim();
+    if (!apiKey) {
+      return res.status(400).json({ error: 'chave_obrigatoria', message: 'Configure e salve uma Gemini API Key primeiro.' });
+    }
+
+    // Limpeza best-effort de amostras antigas (> 1h) para não acumular arquivos de teste em data/uploads/
+    try {
+      const dir = audioEncoder.DEFAULT_UPLOADS_DIR;
+      if (fs.existsSync(dir)) {
+        const cutoff = Date.now() - 60 * 60 * 1000;
+        for (const name of fs.readdirSync(dir)) {
+          if (!name.startsWith('ai-tts-preview-')) continue;
+          const fp = path.join(dir, name);
+          const st = fs.statSync(fp);
+          if (st.isFile() && st.mtimeMs < cutoff) {
+            fs.unlinkSync(fp);
+          }
+        }
+      }
+    } catch (e) { /* ignora falha de limpeza */ }
+
+    const result = await geminiTts.generateVoiceSample({
+      apiKey,
+      ttsModel: body.tts_model !== undefined ? body.tts_model : resolvedSaved.tts_model,
+      voice: body.tts_voice !== undefined ? body.tts_voice : resolvedSaved.tts_voice,
+      style: body.tts_style !== undefined ? body.tts_style : (resolvedSaved.tts_style || resolvedSaved.tone),
+      sampleText: body.sample_text || '',
+      companyName: body.company_name !== undefined ? body.company_name : resolvedSaved.company_name,
+      maxChars: body.tts_max_chars !== undefined ? body.tts_max_chars : resolvedSaved.tts_max_chars,
+      prefix: 'ai-tts-preview',
+      fetchImpl: fetchOverrideForTest || global.fetch,
+    });
+
+    return res.json({ error: null, ok: true, ...result });
+  } catch (err) {
+    const status = err && err.statusCode ? err.statusCode : 502;
+    return res.status(status).json({ error: 'erro_gemini_tts', message: err.message || 'Erro ao gerar amostra de voz com Gemini.' });
+  }
+});
+
+// POST /api/ai/audio — gera áudio contextual ou converte rascunho do atendente em nota de voz
+router.post('/audio', authorize('ai.use'), async (req, res) => {
+  try {
+    const { db } = getAuthDeps();
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const convId = body.conversation_id != null ? String(body.conversation_id).trim() : '';
+    if (!convId) {
+      return res.status(400).json({ error: 'conversa_obrigatoria', message: 'conversation_id é obrigatório.' });
+    }
+
+    const conv = await db.conversations.getByIdWithRelations(convId);
+    if (!conv) {
+      return res.status(404).json({ error: 'nao_encontrado', message: 'Conversa não encontrada.' });
+    }
+    if (!podeVerConversa(req.user, conv)) {
+      return res.status(403).json({ error: 'sem_permissao', message: 'Você não tem permissão para acessar esta conversa.' });
+    }
+
+    const savedConfig = (await db.channelConfigs.get(CONFIG_DOC_ID)) || {};
+    const effectiveConfig = gemini.resolveEffectiveConfig(savedConfig);
+    const check = gemini.isCopilotAllowedForConversation(effectiveConfig, conv);
+    if (!check.allowed) {
+      return res.status(400).json({ error: check.reason, message: check.message });
+    }
+    if (!effectiveConfig.tts_enabled) {
+      return res.status(400).json({
+        error: 'tts_desativado',
+        message: 'O recurso "Áudio com Gemini" está desativado. Ative-o em IA Humanizada → Voz & Híbrido.',
+      });
+    }
+
+    if (String(conv.channel || '').toLowerCase() === 'olx') {
+      const contact = conv.contact_id && db.contacts && typeof db.contacts.getById === 'function'
+        ? await db.contacts.getById(conv.contact_id).catch(() => null)
+        : null;
+      if (!channels.olx.isSimulatedContact(contact, conv)) {
+        return res.status(400).json({
+          error: 'olx_audio_nao_suportado',
+          message: 'A API oficial de chat da OLX aceita apenas respostas em texto.',
+        });
+      }
+    }
+
+    const mode = ['suggest_audio', 'draft_literal', 'draft_humanize'].includes(String(body.mode || ''))
+      ? String(body.mode)
+      : 'suggest_audio';
+
+    const [msgs, departments, autoSettings] = await Promise.all([
+      db.messages.listByConversationWithUsers(convId),
+      db.departments && typeof db.departments.list === 'function' ? db.departments.list() : Promise.resolve([]),
+      db.automationSettings && typeof db.automationSettings.get === 'function' ? db.automationSettings.get().catch(() => null) : Promise.resolve(null),
+    ]);
+
+    const hybridOverride = body.hybrid !== undefined ? Boolean(body.hybrid) : null;
+    let result;
+    if (mode === 'draft_literal' || mode === 'draft_humanize') {
+      result = await geminiTts.synthesizeDraftToAudio({
+        draft: body.draft || '',
+        mode: mode === 'draft_humanize' ? 'humanize' : 'literal',
+        conversation: conv,
+        messages: msgs,
+        config: effectiveConfig,
+        automationSettings: autoSettings,
+        voiceOverride: body.voice || null,
+        styleOverride: body.style || null,
+        hybridEnabled: hybridOverride,
+        fetchImpl: fetchOverrideForTest || global.fetch,
+      });
+    } else {
+      result = await geminiTts.generateContextAudioReply({
+        conversation: conv,
+        messages: msgs,
+        config: effectiveConfig,
+        departments,
+        automationSettings: autoSettings,
+        skipRouting: Boolean(body.skip_routing),
+        voiceOverride: body.voice || null,
+        styleOverride: body.style || null,
+        hybridEnabled: hybridOverride,
+        fetchImpl: fetchOverrideForTest || global.fetch,
+      });
+    }
+
+    const unifiedDelay = (autoSettings && autoSettings.delay_geral_max_segundos !== undefined)
+      ? normalizeGlobalDelayMax(autoSettings.delay_geral_max_segundos, result.send_delay_seconds)
+      : result.send_delay_seconds;
+
+    return res.json({
+      error: null,
+      ok: true,
+      mode,
+      ...result,
+      send_delay_seconds: unifiedDelay,
+      delay_geral_max_segundos: unifiedDelay,
+    });
+  } catch (err) {
+    const status = err && err.statusCode ? err.statusCode : 502;
+    return res.status(status).json({ error: 'erro_gemini_tts', message: err.message || 'Erro ao gerar áudio com Gemini.' });
   }
 });
 

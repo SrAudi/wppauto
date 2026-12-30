@@ -13,16 +13,27 @@
  *     aplica roteamento/transbordo e emite `ai:auto_preview` (status: 'sent').
  */
 
+const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 const gemini = require('./gemini-copilot');
-const { sendAutomationText } = require('../utils/wa-send');
+const geminiTts = require('./gemini-tts');
+const audioEncoder = require('../utils/audio-encoder');
+const {
+  sendAutomationText,
+  sendWithLidFallback,
+  registerPendingAutoSend,
+  removePendingAutoSend,
+  registerAutoWaMessageId,
+} = require('../utils/wa-send');
 const { normalizeGlobalDelayMax, rollRandomDelay } = require('../utils/anti-ban-delay');
 const { emitToAuthorizedSockets } = require('../sockets');
 const presence = require('../utils/presence');
 
 const CONFIG_DOC_ID = 'gemini_copilot';
 const DEFAULT_DEBOUNCE_MS = 1200;
-const DEFAULT_INACTIVITY_SWEEP_MS = 15000;
+const DEFAULT_INACTIVITY_SWEEP_MS = 60000;
+const QUOTA_BACKOFF_MS = 5 * 60 * 1000;
 
 // conversationId -> { previewId, stage: 'debounce'|'generating'|'scheduled', timer, io, conv, cancelled, payload, executeSend }
 const activeJobs = new Map();
@@ -30,6 +41,7 @@ const activeJobs = new Map();
 const farewellJobs = new Map();
 let inactivityInterval = null;
 let inactivitySweepRunning = false;
+let inactivityBackoffUntil = 0;
 
 function emitPreview(io, conversationId, data, convObj = null) {
   if (!io || !conversationId) return;
@@ -140,6 +152,110 @@ function interpolateFarewellMessage(template, { contact = null, conv = null, dep
     .replace(/\{\{\s*nome\s*\}\}/gi, nome)
     .replace(/\{\{\s*departamento\s*\}\}/gi, depto)
     .replace(/\{\{\s*minutos\s*\}\}/gi, String(mins));
+}
+
+async function sendAiChannelAudio({
+  convId,
+  conv,
+  contact,
+  audio,
+  transcript = '',
+  automationId = 'ai_copilot_auto',
+  db,
+  wa,
+  io,
+  uploadsDir = audioEncoder.DEFAULT_UPLOADS_DIR,
+}) {
+  const channel = String((conv && conv.channel) || 'whatsapp').toLowerCase();
+  if (channel !== 'whatsapp' || !wa || !audio || !audio.media_path) {
+    return { ok: false, reason: 'audio_channel_unsupported' };
+  }
+
+  const rawName = String(audio.media_path).split('?')[0].split('/').pop() || '';
+  const safeName = path.basename(rawName);
+  const resolvedDir = path.resolve(uploadsDir);
+  const filePath = path.resolve(resolvedDir, safeName);
+  if (!safeName || path.dirname(filePath) !== resolvedDir || !fs.existsSync(filePath)) {
+    return { ok: false, reason: 'audio_file_missing' };
+  }
+
+  const buf = fs.readFileSync(filePath);
+  const waveformArr = Array.isArray(audio.audio_waveform) && audio.audio_waveform.length
+    ? audio.audio_waveform.slice(0, 64).map((v) => Math.max(0, Math.min(100, Math.round(Number(v) || 0))))
+    : null;
+  const durationSec = Number.isFinite(Number(audio.audio_duration)) && Number(audio.audio_duration) > 0
+    ? Math.round(Number(audio.audio_duration))
+    : 1;
+  const mime = audio.media_mime || 'audio/ogg; codecs=opus';
+  const now = Date.now();
+
+  const created = await db.messages.create({
+    channel: 'whatsapp',
+    conversation_id: convId,
+    direction: 'outgoing',
+    user_id: null,
+    content: String(transcript || ''),
+    type: 'audio',
+    media_path: audio.media_path,
+    media_name: audio.media_name || safeName,
+    media_mime: mime,
+    ptt: true,
+    audio_duration: durationSec,
+    audio_waveform: waveformArr,
+    is_automation: true,
+    automation_id: automationId,
+    status: 'enviado',
+    criado_em: now,
+  });
+
+  const targetContact = contact || { id: conv.contact_id, wa_id: conv.wa_id, wa_jid: conv.wa_jid, telefone: conv.telefone };
+  if (typeof wa.isConnected === 'function' && wa.isConnected() && typeof wa.sendRaw === 'function') {
+    const pendingToken = registerPendingAutoSend(targetContact, '', 'audio');
+    const audioPayload = {
+      audio: buf,
+      mimetype: mime,
+      ptt: true,
+      seconds: durationSec,
+    };
+    if (waveformArr) {
+      const wf64 = new Uint8Array(64);
+      for (let i = 0; i < 64; i += 1) {
+        const idx = Math.min(waveformArr.length - 1, Math.floor((i * waveformArr.length) / 64));
+        wf64[i] = waveformArr[idx];
+      }
+      audioPayload.waveform = wf64;
+    }
+    const sendRes = await sendWithLidFallback({
+      contato: targetContact,
+      sendFn: (jid) => wa.sendRaw(jid, audioPayload),
+      db,
+    });
+    if (sendRes.ok) {
+      if (sendRes.waMessageId) {
+        registerAutoWaMessageId(sendRes.waMessageId);
+        removePendingAutoSend(pendingToken);
+      }
+      await db.messages.update(created.id, sendRes.waMessageId
+        ? { wa_message_id: sendRes.waMessageId, status: 'entregue' }
+        : { status: 'entregue' });
+    } else {
+      removePendingAutoSend(pendingToken);
+      await db.messages.update(created.id, { status: 'erro' });
+    }
+  } else {
+    await db.messages.update(created.id, { status: 'erro' });
+  }
+
+  await db.conversations.update(convId, { ultimo_atendimento_em: now });
+  const saved = (await db.messages.getById(created.id)) || created;
+  if (io) {
+    const sentPayload = { ...saved, conversationId: convId, message: saved };
+    const direct = emitToAuthorizedSockets(io, conv, 'message:sent', sentPayload);
+    if (direct < 0 && typeof io.to === 'function') {
+      io.to(convId).emit('message:sent', sentPayload);
+    }
+  }
+  return { ok: true, message: saved };
 }
 
 async function sendAiChannelText({ convId, conv, contact, text, automationId, db, wa, channels, io }) {
@@ -279,6 +395,9 @@ async function dispatchGeneratedReply({
   previewId,
   conv,
   text,
+  audio = null,
+  hasCopyableData = false,
+  copyableText = '',
   routing,
   briefing = null,
   model,
@@ -336,17 +455,51 @@ async function dispatchGeneratedReply({
 
   presence.stopPresence(convId).catch(() => {});
 
-  const sendOut = await sendAiChannelText({
-    convId,
-    conv,
-    contact,
-    text: safeText,
-    automationId: 'ai_copilot_auto',
-    db,
-    wa,
-    channels,
-    io,
-  });
+  let sendOut;
+  const shouldSendAudio = Boolean(audio && audio.media_path && String((conv && conv.channel) || 'whatsapp').toLowerCase() === 'whatsapp');
+  if (shouldSendAudio) {
+    sendOut = await sendAiChannelAudio({
+      convId,
+      conv,
+      contact,
+      audio,
+      transcript: safeText,
+      automationId: 'ai_copilot_auto',
+      db,
+      wa,
+      io,
+    });
+    if (sendOut.ok && hasCopyableData && copyableText) {
+      const safeCopyable = typeof gemini.sanitizeCustomerText === 'function'
+        ? gemini.sanitizeCustomerText(copyableText)
+        : String(copyableText || '').trim();
+      if (safeCopyable) {
+        await sendAiChannelText({
+          convId,
+          conv,
+          contact,
+          text: safeCopyable,
+          automationId: 'ai_copilot_auto',
+          db,
+          wa,
+          channels,
+          io,
+        }).catch(() => {});
+      }
+    }
+  } else {
+    sendOut = await sendAiChannelText({
+      convId,
+      conv,
+      contact,
+      text: safeText,
+      automationId: 'ai_copilot_auto',
+      db,
+      wa,
+      channels,
+      io,
+    });
+  }
   if (!sendOut.ok) {
     await markAwaitingHumanResponse({
       convId,
@@ -604,30 +757,75 @@ async function executeAutoReply({
     }
   }
 
+  const convChannel = String((conv && conv.channel) || 'whatsapp').toLowerCase();
+  const ttsAutoMode = String(effectiveConfig.tts_auto_mode || 'off').toLowerCase();
+  const wantAudioReply = Boolean(
+    convChannel === 'whatsapp'
+    && effectiveConfig.tts_enabled
+    && (ttsAutoMode === 'always' || (ttsAutoMode === 'mirror' && lastMsg.type === 'audio'))
+  );
+
   trackedJob.stage = 'generating';
   trackedJob.conv = conv;
-  trackedJob.payload = { previewId, status: 'generating' };
+  trackedJob.payload = { previewId, status: 'generating', isAudio: wantAudioReply };
   if (!activeJobs.has(convId)) {
     activeJobs.set(convId, trackedJob);
   }
-  emitPreview(io, convId, { previewId, status: 'generating' }, conv);
+  emitPreview(io, convId, { previewId, status: 'generating', isAudio: wantAudioReply }, conv);
   if (wa) {
-    presence.startPresenceLoop({ conversationId: convId, conversation: conv, state: 'composing', db, wa }).catch(() => {});
+    presence.startPresenceLoop({
+      conversationId: convId,
+      conversation: conv,
+      state: wantAudioReply ? 'recording' : 'composing',
+      db,
+      wa,
+    }).catch(() => {});
   }
 
   let result;
   try {
-    result = await gemini.generateCopilotResponse({
-      mode: 'suggest',
-      conversation: conv,
-      messages: msgs,
-      config: effectiveConfig,
-      departments,
-      automationSettings: autoSettings,
-      manualAutoAbsolute: isManualAbsolute,
-      includeBriefing: true,
-      fetchImpl,
-    });
+    if (wantAudioReply) {
+      try {
+        result = await geminiTts.generateContextAudioReply({
+          conversation: conv,
+          messages: msgs,
+          config: effectiveConfig,
+          departments,
+          automationSettings: autoSettings,
+          manualAutoAbsolute: isManualAbsolute,
+          includeBriefing: true,
+          fetchImpl,
+        });
+      } catch (ttsErr) {
+        console.warn(`[ai-auto-reply] Falha no TTS conv=${convId} (${ttsErr && ttsErr.message}); usando fallback em texto.`);
+        if (wa) {
+          presence.startPresenceLoop({ conversationId: convId, conversation: conv, state: 'composing', db, wa }).catch(() => {});
+        }
+        result = await gemini.generateCopilotResponse({
+          mode: 'suggest',
+          conversation: conv,
+          messages: msgs,
+          config: effectiveConfig,
+          departments,
+          automationSettings: autoSettings,
+          manualAutoAbsolute: isManualAbsolute,
+          includeBriefing: true,
+          fetchImpl,
+        });
+      }
+    } else {
+      result = await gemini.generateCopilotResponse({
+        mode: 'suggest',
+        conversation: conv,
+        messages: msgs,
+        config: effectiveConfig,
+        departments,
+        automationSettings: autoSettings,
+        manualAutoAbsolute: isManualAbsolute,
+        includeBriefing: true,
+        fetchImpl,
+      });
+    }
   } catch (err) {
     cleanupJobIfCurrent(convId, trackedJob);
     presence.stopPresence(convId).catch(() => {});
@@ -684,6 +882,9 @@ async function executeAutoReply({
     : rollRandomDelay(globalDelayMax, randomFn);
   const routing = result.routing || null;
   const briefing = result.briefing || null;
+  const generatedAudio = result.audio || null;
+  const hasCopyableData = Boolean(result.has_copyable_data && result.copyable_text);
+  const copyableText = hasCopyableData ? String(result.copyable_text || '') : '';
 
   const doSend = async () => {
     if (trackedJob.cancelled) return { sent: false, reason: 'cancelled' };
@@ -693,6 +894,9 @@ async function executeAutoReply({
       previewId,
       conv,
       text,
+      audio: generatedAudio,
+      hasCopyableData,
+      copyableText,
       routing,
       briefing,
       model: result.model,
@@ -712,6 +916,10 @@ async function executeAutoReply({
     previewId,
     status: 'scheduled',
     text,
+    isAudio: Boolean(generatedAudio && generatedAudio.media_path),
+    audio: generatedAudio,
+    hasCopyableData,
+    copyableText,
     routing,
     briefing,
     manualAbsolute: isManualAbsolute,
@@ -1035,10 +1243,20 @@ function startInactivityMonitor({ db, wa = null, channels = null, io = null, int
   const safeInterval = Math.max(1000, Number(intervalMs) || DEFAULT_INACTIVITY_SWEEP_MS);
   inactivityInterval = setInterval(() => {
     if (inactivitySweepRunning) return;
+    if (inactivityBackoffUntil && Date.now() < inactivityBackoffUntil) return;
     inactivitySweepRunning = true;
     checkInactivityTimeouts({ db, wa, channels, io })
+      .then(() => {
+        inactivityBackoffUntil = 0;
+      })
       .catch((err) => {
-        console.warn('[ai-auto-reply] Erro no monitor de inatividade:', err && err.message ? err.message : err);
+        const msg = err && err.message ? err.message : String(err || '');
+        if ((err && err.code === 8) || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('Quota exceeded')) {
+          inactivityBackoffUntil = Date.now() + QUOTA_BACKOFF_MS;
+          console.warn('[ai-auto-reply] Cota do Cloud Firestore esgotada (RESOURCE_EXHAUSTED). Pausando monitor de inatividade por 5 min.');
+        } else {
+          console.warn('[ai-auto-reply] Erro no monitor de inatividade:', msg);
+        }
       })
       .finally(() => {
         inactivitySweepRunning = false;
@@ -1048,12 +1266,17 @@ function startInactivityMonitor({ db, wa = null, channels = null, io = null, int
   return inactivityInterval;
 }
 
+function resetQuotaBackoff() {
+  inactivityBackoffUntil = 0;
+}
+
 function stopInactivityMonitor() {
   if (inactivityInterval) {
     clearInterval(inactivityInterval);
     inactivityInterval = null;
   }
   inactivitySweepRunning = false;
+  inactivityBackoffUntil = 0;
 }
 
 module.exports = {
@@ -1069,6 +1292,7 @@ module.exports = {
   checkInactivityTimeouts,
   startInactivityMonitor,
   stopInactivityMonitor,
+  resetQuotaBackoff,
   _getPendingCount: () => activeJobs.size,
   _getFarewellPendingCount: () => farewellJobs.size,
 };

@@ -2,8 +2,19 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#080B14">
 <title>Central de Atendimentos JC</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/assets/favicon-64.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<script src="/js/view-switcher.js"></script>
+<script>
+  if (window.viewSwitcher && typeof window.viewSwitcher.autoRedirectIfNeeded === 'function') {
+    window.viewSwitcher.autoRedirectIfNeeded('desktop');
+  }
+</script>
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
   tailwind.config = {
@@ -11,7 +22,7 @@
     theme: {
       extend: {
         colors: {
-          jc: { grafite: '#111318', roxo: '#7138C8', azul: '#2563EB', gelo: '#F5F5F7' },
+          jc: { grafite: '#111318', navy: '#0D1630', roxo: '#7138C8', azul: '#2563EB', gelo: '#F5F5F7' },
           wpp: { 50: '#f5f0ff', 100: '#e9ddff', 200: '#d4bbfc', 300: '#b794f4', 400: '#9b6ee3', 500: '#7138C8', 600: '#7138C8', 700: '#5b2ba5', 900: '#3a1a6d' }
         }
       }
@@ -25,12 +36,12 @@
   <!-- Sidebar -->
   <aside id="sidebar" class="sidebar w-64 h-full hidden lg:flex flex-col shrink-0 z-20">
     <div class="h-16 px-4 flex items-center gap-3 border-b border-white/[0.08]">
-      <div class="w-8 h-8 rounded-xl flex items-center justify-center text-white shrink-0 shadow-md" style="background: linear-gradient(135deg, #7138C8 0%, #2563EB 100%);">
-        <span class="font-display font-extrabold text-xs tracking-tight">JC</span>
+      <div class="jc-ninja-mark jc-ninja-mark-nav shrink-0">
+        <img src="/assets/logo-ninja.png" alt="Central de Atendimentos JC">
       </div>
       <div class="min-w-0 leading-tight">
         <div class="brand-jc text-[13px] truncate">Central de Atendimentos</div>
-        <div class="tech-spec text-[11px] text-[#2563EB] uppercase tracking-wider">JC Informática</div>
+        <div class="tech-spec text-[11px] text-[#818cf8] uppercase tracking-wider">JC Informática</div>
       </div>
     </div>
 
@@ -107,6 +118,10 @@
         </span>
         <span id="badgeMenuIA" class="badge-ia-gemini shrink-0">Gemini</span>
       </button>
+      <button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px]" onclick="app.mostrarSecao('reputacao')" id="nav-reputacao">
+        <svg class="w-4 h-4 shrink-0 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"></path></svg>
+        Reputação &amp; SLA
+      </button>
       <button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px]" onclick="app.mostrarSecao('auditoria')" id="nav-auditoria">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
         Auditoria
@@ -139,6 +154,17 @@
       <button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px]" onclick="app.mostrarSecao('backup')" id="nav-backup">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
         Backup
+      </button>
+      <button class="nav-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px]" onclick="app.mostrarSecao('firebase')" id="nav-firebase">
+        <svg class="w-4 h-4 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path></svg>
+        Banco de Dados
+      </button>
+      <button class="nav-item w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[13px]" onclick="app.mostrarSecao('atualizacoes')" id="nav-atualizacoes">
+        <span class="flex items-center gap-2.5 min-w-0">
+          <svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+          <span class="truncate">Atualizações</span>
+        </span>
+        <span id="badgeMenuUpdate" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0">Nova</span>
       </button>
 
       <div class="px-2.5 tech-spec text-[11px] text-[#7c8394] uppercase tracking-widest mb-2 pt-5">Ajuda</div>
@@ -595,6 +621,10 @@
                         <button type="button" id="btnIaAutoCancel" onclick="aiCopilot.cancelarAutoPreview()" class="px-2.5 py-0.5 rounded-md bg-red-500/20 text-red-300 border border-red-500/40 hover:bg-red-500/35 text-[11px] font-medium transition">✕ Cancelar envio</button>
                       </div>
                     </div>
+                    <div id="iaAutoPreviewAudioWrap" class="hidden space-y-1.5">
+                      <audio id="iaAutoPreviewAudio" controls class="w-full h-8"></audio>
+                      <div id="iaAutoPreviewHybridBadge" class="hidden text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 rounded-md px-2.5 py-1"></div>
+                    </div>
                     <div id="iaAutoPreviewText" class="text-xs text-[#F5F5F7] whitespace-pre-wrap leading-relaxed bg-white/[0.03] border border-white/[0.06] rounded-lg px-3 py-2"></div>
                     <div id="iaAutoPreviewRouting" class="hidden text-[11px] text-[#bfdbfe]"></div>
                   </div>
@@ -627,11 +657,36 @@
                   <div id="iaChatNotice" class="hidden px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200"></div>
                   <div id="iaChatActions" class="flex flex-wrap items-center gap-2">
                     <button type="button" onclick="aiCopilot.executarNoChat('suggest')" class="btn-primary px-3 py-1.5 text-xs">✨ Sugerir resposta</button>
+                    <button type="button" id="btnIaSuggestAudio" onclick="aiCopilot.executarAudioNoChat('suggest_audio')" title="Gera uma nota de voz contextualizada com o Gemini (com Modo Híbrido para PIX/links/preços)" class="btn-secondary px-3 py-1.5 text-xs border-[#7138C8]/45 text-[#e9d5ff] hover:border-[#7138C8]">🎙️ Responder em áudio</button>
+                    <button type="button" id="btnIaDraftAudio" onclick="aiCopilot.executarAudioNoChat('draft_humanize')" title="Transforma o texto digitado no campo em uma nota de voz natural do Gemini" class="btn-secondary px-3 py-1.5 text-xs">🗣️ Falar rascunho</button>
                     <button type="button" id="btnIaSuggestNoRoute" onclick="aiCopilot.executarNoChat('suggest_no_route')" title="Gera uma resposta direta ao cliente sem encaminhar nem mencionar transferência de departamento" class="btn-secondary px-3 py-1.5 text-xs">💬 Responder sem encaminhar</button>
                     <button type="button" onclick="aiCopilot.executarNoChat('humanize')" class="btn-secondary px-3 py-1.5 text-xs">🪄 Humanizar meu texto</button>
                     <button type="button" onclick="aiCopilot.executarNoChat('summarize')" class="btn-secondary px-3 py-1.5 text-xs">📋 Resumir conversa</button>
                   </div>
                   <div id="iaChatResultWrap" class="hidden p-3 rounded-lg bg-white/[0.03] border border-white/[0.08] space-y-2.5">
+                    <div id="iaChatAudioWrap" class="hidden space-y-2.5 p-2.5 rounded-lg bg-[#7138C8]/[0.08] border border-[#7138C8]/30">
+                      <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="iaChatAudioBadge" class="text-[11px] font-semibold text-[#e9d5ff]">🎙️ Nota de voz Gemini</span>
+                        <div class="flex items-center gap-1.5">
+                          <button type="button" onclick="aiCopilot.regerarAudioDaTranscricao()" class="btn-secondary px-2 py-0.5 text-[10px]">↻ Regerar áudio com texto editado</button>
+                        </div>
+                      </div>
+                      <audio id="iaChatAudioPlayer" controls class="w-full h-9"></audio>
+                      <div>
+                        <label class="block text-[10px] uppercase tracking-wider text-[#9ea5b8] mb-1">Transcrição falada (editável)</label>
+                        <textarea id="iaChatAudioTranscript" rows="2" class="field text-xs resize-y"></textarea>
+                      </div>
+                      <div id="iaChatHybridBox" class="hidden p-2.5 rounded-lg bg-emerald-500/[0.08] border border-emerald-500/30 space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="text-[11px] font-semibold text-emerald-300">✨ Modo Híbrido · Texto copiável (enviado logo após o áudio)</span>
+                          <label class="inline-flex items-center gap-1.5 text-[11px] text-emerald-200 cursor-pointer">
+                            <input type="checkbox" id="iaChatHybridInclude" checked class="accent-emerald-500 w-3.5 h-3.5" onchange="aiCopilot.atualizarBotaoEnvioAudio()">
+                            <span>Incluir texto</span>
+                          </label>
+                        </div>
+                        <textarea id="iaChatHybridText" rows="2" class="field text-xs resize-y" placeholder="Dados copiáveis (PIX, link, endereço, preços)..."></textarea>
+                      </div>
+                    </div>
                     <div id="iaChatResultText" class="text-xs text-[#F5F5F7] whitespace-pre-wrap leading-relaxed"></div>
                     <div id="iaChatRoutingBox" class="hidden p-2.5 rounded-lg bg-[#2563EB]/10 border border-[#2563EB]/30 space-y-2">
                       <div id="iaChatRoutingInfo" class="text-[11px] text-[#bfdbfe] leading-relaxed"></div>
@@ -644,9 +699,10 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
                       <span id="iaChatResultMeta" class="tech-spec text-[10px] text-[#7c8394]"></span>
                       <div id="iaChatResultBtns" class="hidden flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btnIaEnviarAudio" onclick="aiCopilot.enviarAudioComDelay(false)" class="hidden btn-primary px-2.5 py-1 text-[11px]">🎙️ Enviar áudio</button>
                         <button type="button" id="btnIaUsarCampo" onclick="aiCopilot.usarNoCampo()" class="btn-secondary px-2.5 py-1 text-[11px]">Usar no campo</button>
                         <button type="button" id="btnIaEnviarDelay" onclick="aiCopilot.enviarComDelay(false)" class="btn-primary px-2.5 py-1 text-[11px]">Enviar</button>
-                        <button type="button" onclick="aiCopilot.executarNoChat(aiCopilot._ultimoModo)" class="btn-secondary px-2.5 py-1 text-[11px]">↻ Regerar</button>
+                        <button type="button" onclick="aiCopilot.regerarUltimo()" class="btn-secondary px-2.5 py-1 text-[11px]">↻ Regerar</button>
                         <button type="button" onclick="aiCopilot.copiarResultado()" class="btn-secondary px-2.5 py-1 text-[11px]">Copiar</button>
                       </div>
                     </div>
@@ -813,31 +869,80 @@
         </div>
       </section>
 
-      <!-- Usuários -->
+      <!-- Usuários & Cargos -->
       <section id="secao-usuarios" class="secao hidden flex-1 p-6 lg:p-8 overflow-y-auto">
-        <div class="max-w-5xl mx-auto">
-          <div class="flex items-center justify-between mb-6">
+        <div class="max-w-5xl mx-auto space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="title-jc text-xl">Usuários</h2>
-              <p class="text-xs text-[#7c8394] mt-1">Gerencie atendentes, supervisores e administradores</p>
+              <h2 class="title-jc text-xl">Usuários &amp; Cargos</h2>
+              <p class="text-xs text-[#7c8394] mt-1">Gerencie sua equipe e defina permissões de forma simples</p>
             </div>
-            <button onclick="usuarios.abrirModal()" class="btn-primary px-4 py-2 text-xs">+ Novo usuário</button>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="rolesUI.mostrarAba('cargos'); rolesUI.abrirModal()" class="btn-secondary px-3.5 py-2 text-xs">+ Novo cargo</button>
+              <button onclick="usuarios.abrirModal()" class="btn-primary px-4 py-2 text-xs">+ Novo usuário</button>
+            </div>
           </div>
-          <div class="card overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="clean-table">
-                <thead>
-                  <tr>
-                    <th>Nome</th>
-                    <th>Email</th>
-                    <th>Cargo</th>
-                    <th>Departamento</th>
-                    <th>Status</th>
-                    <th class="text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody id="tabelaUsuarios" class="text-sm"></tbody>
-              </table>
+
+          <div class="flex items-center gap-2 border-b border-white/[0.08] pb-2">
+            <button type="button" id="usersTab-usuarios" onclick="rolesUI.mostrarAba('usuarios')" class="auto-subtab active">Equipe (Usuários)</button>
+            <button type="button" id="usersTab-cargos" onclick="rolesUI.mostrarAba('cargos')" class="auto-subtab">🔐 Cargos &amp; Permissões</button>
+          </div>
+
+          <div id="usersPane-usuarios">
+            <div class="card overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="clean-table">
+                  <thead>
+                    <tr>
+                      <th>Nome</th>
+                      <th>Email</th>
+                      <th>Cargo</th>
+                      <th>Departamento</th>
+                      <th>Status</th>
+                      <th class="text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tabelaUsuarios" class="text-sm"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="usersPane-cargos" class="hidden space-y-3">
+            <div id="listaCargos" class="space-y-2.5"></div>
+          </div>
+        </div>
+
+        <!-- Modal Criar/Editar Cargo -->
+        <div id="modalCargo" class="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this)rolesUI.fecharModal()">
+          <div class="card p-6 w-full max-w-xl max-h-[88vh] overflow-y-auto shadow-2xl space-y-4" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="subtitle-jc text-base" id="modalCargoTitulo">Novo cargo</h3>
+              <button type="button" onclick="rolesUI.fecharModal()" class="text-[#9ea5b8] hover:text-white text-sm">✕</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-xs font-medium text-[#b4b9c5] mb-1">Nome do cargo</label><input id="roleNome" placeholder="Ex.: Gestor Comercial" class="field"></div>
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Nível de acesso</label>
+                <select id="roleNivel" class="field">
+                  <option value="1">Nível 1 — Atendente</option>
+                  <option value="2">Nível 2 — Gestor / Supervisor</option>
+                  <option value="3">Nível 3 — Administrador</option>
+                </select>
+              </div>
+            </div>
+            <div><label class="block text-xs font-medium text-[#b4b9c5] mb-1">Descrição curta</label><input id="roleDesc" placeholder="O que este cargo pode gerenciar" class="field"></div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span class="text-[#7c8394]">Preset rápido:</span>
+              <button type="button" onclick="rolesUI.aplicarPreset('atendente')" class="btn-secondary px-2.5 py-1 text-[11px]">Base Atendente</button>
+              <button type="button" onclick="rolesUI.aplicarPreset('supervisor')" class="btn-secondary px-2.5 py-1 text-[11px]">Base Gestor</button>
+              <button type="button" onclick="rolesUI.aplicarPreset('admin')" class="btn-secondary px-2.5 py-1 text-[11px]">Base Admin</button>
+            </div>
+            <div id="rolePermGroups" class="space-y-2.5"></div>
+            <p id="roleModalMsg" class="text-xs text-red-400 empty:hidden"></p>
+            <div class="flex justify-end gap-2 pt-2 border-t border-white/[0.08]">
+              <button type="button" onclick="rolesUI.fecharModal()" class="btn-secondary px-4 py-2 text-xs">Cancelar</button>
+              <button type="button" onclick="rolesUI.salvar()" class="btn-primary px-4 py-2 text-xs">Salvar cargo</button>
             </div>
           </div>
         </div>
@@ -1050,7 +1155,7 @@
               <h2 class="title-jc text-xl">Respostas Rápidas</h2>
               <p class="text-xs text-[#7c8394] mt-1">Atalhos de mensagem para agilizar o atendimento</p>
             </div>
-            <button onclick="quickreplies.abrirModal()" class="btn-primary px-4 py-2 text-xs">+ Nova resposta</button>
+            <button id="btnNovaRespostaRapida" onclick="quickreplies.abrirModal()" class="btn-primary px-4 py-2 text-xs">+ Nova resposta</button>
           </div>
           <div id="listaRapidas" class="space-y-3"></div>
         </div>
@@ -1433,283 +1538,565 @@
 
       <!-- IA Humanizada (Copiloto Google Gemini Flash) -->
       <section id="secao-ia-humanizada" class="secao hidden flex-1 p-6 lg:p-8 overflow-y-auto">
-        <div class="max-w-4xl mx-auto space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="title-jc text-xl">IA Humanizada</h2>
-                <span class="badge-ia-gemini">Copiloto · Gemini Flash</span>
-              </div>
-              <p class="text-xs text-[#7c8394] mt-1">Assistente sob demanda no chat (sugere respostas, humaniza rascunhos, resume conversas e entende áudios/fotos — nunca envia sozinho)</p>
-            </div>
-          </div>
+        <div class="max-w-4xl mx-auto space-y-5">
 
           <!-- Visão para não-administradores -->
-          <div id="iaAgentInfoWrap" class="hidden card p-6 space-y-3 border-[#7138C8]/30">
-            <div class="subtitle-jc text-sm text-[#e9d5ff]">Copiloto de Atendimento</div>
-            <p id="iaAgentStatusText" class="text-xs text-[#b4b9c5] leading-relaxed"></p>
-            <p class="text-[11px] text-[#7c8394]">Apenas administradores podem alterar a chave da API, base de conhecimento e os canais/departamentos liberados.</p>
+          <div id="iaAgentInfoWrap" class="hidden ia-hero-card p-6 space-y-3">
+            <div class="flex items-center gap-3">
+              <div class="upd-orb is-available">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path></svg>
+              </div>
+              <div>
+                <h2 class="title-jc text-lg">IA Humanizada</h2>
+                <p class="text-xs text-[#9ea5b8]">Copiloto inteligente no chat</p>
+              </div>
+            </div>
+            <p id="iaAgentStatusText" class="text-xs text-[#cbd5e1] leading-relaxed"></p>
+            <p class="text-[11px] text-[#7c8394]">Configurações avançadas são gerenciadas pelos administradores.</p>
           </div>
 
-          <!-- Painel completo do Administrador -->
-          <div id="iaAdminWrap" class="space-y-6">
-            <!-- Guia rápido para leigos -->
-            <details class="card p-5 border-[#7138C8]/30">
-              <summary class="cursor-pointer flex items-center justify-between gap-2 text-sm font-semibold text-[#e9d5ff]">
-                <span>Passo a passo: como gerar sua chave gratuita do Google Gemini (2 minutos)</span>
-                <span class="text-[11px] text-[#9ea5b8] font-normal">Clique para abrir/fechar</span>
-              </summary>
-              <ol class="mt-4 space-y-2 text-xs text-[#cbd5e1] list-decimal list-inside leading-relaxed">
-                <li>Acesse <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[#93c5fd] underline">aistudio.google.com/apikey</a> usando sua conta Google.</li>
-                <li>Clique em <strong>Create API key</strong> (Criar chave de API) e copie o código gerado (começa com <code class="px-1 py-0.5 rounded bg-white/10">AIza...</code>).</li>
-                <li>Cole a chave no campo <strong>Gemini API Key</strong> abaixo, clique em <strong>Testar conexão</strong> e depois em <strong>Salvar configurações</strong>.</li>
-                <li>Ative o switch <strong>Habilitar Copiloto no Chat</strong>, escolha quais canais/departamentos terão acesso e teste no card <strong>Testar Copiloto Agora</strong>.</li>
-              </ol>
-            </details>
+          <!-- Painel Clean & Premium do Administrador -->
+          <div id="iaAdminWrap" class="space-y-5">
 
-            <!-- Card 1: Conexão & Controle de Atendimentos -->
-            <div class="card p-6 space-y-5">
-              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-white/[0.08]">
-                <div>
-                  <h3 class="subtitle-jc text-sm">1. Conexão Gemini Flash &amp; Ativação</h3>
-                  <p class="text-[11px] text-[#7c8394] mt-0.5">A chave fica protegida no servidor e nunca é incluída no backup ZIP</p>
-                </div>
-                <label class="inline-flex items-center gap-2.5 cursor-pointer px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.09]">
-                  <input type="checkbox" id="iaEnabled" class="accent-[#7138C8] w-4 h-4">
-                  <span class="text-xs font-medium text-[#F5F5F7]">Habilitar Copiloto no Chat</span>
-                </label>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Gemini API Key</label>
-                  <div class="flex gap-2">
-                    <input type="password" id="iaApiKey" placeholder="Cole sua chave AIza..." autocomplete="off" class="field text-xs flex-1">
-                    <button type="button" id="btnIaUseEnvKey" onclick="aiCopilot.usarChaveEnv()" class="hidden btn-secondary px-2.5 py-1.5 text-[11px] text-emerald-400">Usar .env</button>
-                    <button type="button" id="btnIaClearKey" onclick="aiCopilot.limparChave()" class="hidden btn-secondary px-2.5 py-1.5 text-[11px] text-red-400">Remover</button>
+            <!-- Hero Status Card -->
+            <div id="iaHeroCard" class="ia-hero-card p-5 sm:p-6">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-4 min-w-0">
+                  <div id="iaHeroOrb" class="upd-orb is-available">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                   </div>
-                  <p id="iaKeyStatus" class="text-[11px] text-[#7c8394] mt-1"></p>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h2 class="title-jc text-xl">IA Humanizada</h2>
+                      <span id="iaHeroStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.06] text-[#9ea5b8] border border-white/[0.1]">Desativada</span>
+                    </div>
+                    <p class="text-xs text-[#9ea5b8] mt-1">Atendimento inteligente por texto e voz, sob demanda ou automático.</p>
+                  </div>
                 </div>
+
+                <div class="flex items-center gap-3 shrink-0">
+                  <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] cursor-pointer hover:border-white/[0.15] transition">
+                    <span class="text-xs font-medium text-[#e2e8f0]">Ativa no Chat</span>
+                    <span class="upd-switch">
+                      <input type="checkbox" id="iaEnabled" onchange="aiCopilot._atualizarHeroStatus()">
+                      <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                    </span>
+                  </label>
+                  <button type="button" onclick="aiCopilot.salvarConfig()" class="btn-primary px-4 py-2 text-xs">Salvar</button>
+                </div>
+              </div>
+              <p id="iaConfigMsg" class="text-xs mt-3 empty:hidden"></p>
+            </div>
+
+            <!-- Navegação segmentada limpa -->
+            <div class="ia-tabs-bar" role="tablist" aria-label="Seções da IA Humanizada">
+              <button type="button" role="tab" data-ia-tab="essencial" onclick="aiCopilot.mudarAbaAdmin('essencial')" class="ia-tab-btn is-active">
+                <span>✨</span><span>Essencial</span>
+              </button>
+              <button type="button" role="tab" data-ia-tab="voz" onclick="aiCopilot.mudarAbaAdmin('voz')" class="ia-tab-btn">
+                <span>🎙️</span><span>Voz &amp; Híbrido</span>
+              </button>
+              <button type="button" role="tab" data-ia-tab="atendimento" onclick="aiCopilot.mudarAbaAdmin('atendimento')" class="ia-tab-btn">
+                <span>🔀</span><span>Atendimento &amp; Regras</span>
+              </button>
+              <button type="button" role="tab" data-ia-tab="avancado" onclick="aiCopilot.mudarAbaAdmin('avancado')" class="ia-tab-btn">
+                <span>⚙️</span><span>Conexão &amp; Avançado</span>
+              </button>
+            </div>
+
+            <!-- ABA 1: ESSENCIAL (Personalidade, Base de Conhecimento e Simulador) -->
+            <div id="iaTab_essencial" class="ia-panel-enter space-y-5">
+              <div class="ia-section-card space-y-4">
                 <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Modelo Gemini</label>
-                  <select id="iaModel" class="field text-xs">
-                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recomendado · Rápido e Multimodal)</option>
-                    <option value="gemini-3.5-flash">gemini-3.5-flash (Mais completo · Multimodal)</option>
-                    <option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Sempre atualizado · Lite)</option>
-                    <option value="gemini-flash-latest">gemini-flash-latest (Sempre atualizado)</option>
-                    <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (Alternativo)</option>
-                  </select>
+                  <h3 class="subtitle-jc text-sm">Identidade &amp; Conhecimento</h3>
+                  <p class="text-[11px] text-[#7c8394] mt-0.5">Como a IA se apresenta e o que ela precisa saber sobre a sua empresa.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Nome da empresa</label>
+                    <input id="iaCompanyName" placeholder="Ex.: JC Assistência Técnica" class="field text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Tom de voz</label>
+                    <select id="iaTone" class="field text-xs">
+                      <option value="acolhedor">Acolhedor e simpático</option>
+                      <option value="profissional">Profissional e formal</option>
+                      <option value="direto">Direto e objetivo</option>
+                      <option value="vendedor">Consultivo / Vendas</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Base de Conhecimento (FAQ, serviços, horários e políticas)</label>
+                  <textarea id="iaKnowledgeBase" rows="6" placeholder="Ex.:&#10;- Horário: Seg a Sex das 08h às 18h, Sáb 08h às 12h.&#10;- Garantia de 90 dias nos serviços.&#10;- Pagamento: PIX ou cartão em até 6x sem juros." class="field text-xs resize-y"></textarea>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Instruções personalizadas <span class="text-[#7c8394] font-normal">(opcional)</span></label>
+                  <textarea id="iaCustomInstructions" rows="2" placeholder="Ex.: Cumprimente pelo nome; use no máximo 1 emoji; nunca informe valores sem orçamento." class="field text-xs resize-y"></textarea>
                 </div>
               </div>
 
-              <!-- Controle granular: onde a IA fica habilitada -->
-              <div class="p-4 rounded-xl bg-white/[0.02] border border-white/[0.07] space-y-4">
+              <!-- Simulador rápido -->
+              <div class="ia-section-card space-y-3">
                 <div>
-                  <div class="tech-spec text-[11px] uppercase tracking-wider text-[#9ea5b8] mb-2">Canais onde o Copiloto está liberado</div>
+                  <h3 class="subtitle-jc text-sm">Testar Copiloto</h3>
+                  <p class="text-[11px] text-[#7c8394] mt-0.5">Simule uma mensagem de cliente para conferir o tom e a base de conhecimento.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="iaTestInput" placeholder="Ex.: Olá, qual o horário de atendimento e formas de pagamento?" class="field text-xs flex-1">
+                  <button type="button" onclick="aiCopilot.testarPrompt()" class="btn-primary px-4 py-2 text-xs shrink-0">✨ Testar resposta</button>
+                </div>
+                <div id="iaTestOutput" class="hidden p-3.5 rounded-xl bg-white/[0.03] border border-[#7138C8]/30 text-xs text-[#F5F5F7] whitespace-pre-wrap leading-relaxed"></div>
+                <div id="iaTestRouting" class="hidden p-2.5 rounded-xl bg-[#2563EB]/10 border border-[#2563EB]/30 text-xs text-[#bfdbfe]"></div>
+                <p id="iaTestMeta" class="text-xs empty:hidden"></p>
+              </div>
+            </div>
+
+            <!-- ABA 2: VOZ & HÍBRIDO (Estúdio de Voz Gemini) -->
+            <div id="iaTab_voz" class="hidden ia-panel-enter space-y-5">
+              <div class="ia-section-card space-y-5">
+                <div class="upd-setting-row p-4 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-sm font-semibold text-[#F5F5F7]">🎙️ Áudio com Gemini</div>
+                    <p class="text-[11px] text-[#9ea5b8] mt-0.5">Envia notas de voz humanizadas no WhatsApp respeitando o contexto da conversa.</p>
+                  </div>
+                  <label class="upd-switch">
+                    <input type="checkbox" id="iaTtsEnabled">
+                    <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                  </label>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Voz da marca</label>
+                    <div class="flex items-center gap-1.5">
+                      <select id="iaTtsVoice" class="field text-xs flex-1">
+                        <option value="Aoede">Aoede · Acolhedora</option>
+                        <option value="Kore">Kore · Profissional</option>
+                        <option value="Zephyr">Zephyr · Leve</option>
+                        <option value="Puck">Puck · Cordial</option>
+                        <option value="Charon">Charon · Calma</option>
+                        <option value="Fenrir">Fenrir · Consultiva</option>
+                      </select>
+                      <button type="button" id="btnIaTestVoice" onclick="aiCopilot.testarVoz()" class="btn-secondary px-3 py-2 text-xs shrink-0" title="Ouvir amostra desta voz">🔊 Ouvir</button>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Estilo de fala</label>
+                    <select id="iaTtsStyle" class="field text-xs">
+                      <option value="acolhedor">Acolhedor e natural</option>
+                      <option value="profissional">Profissional e claro</option>
+                      <option value="direto">Direto e ágil</option>
+                      <option value="vendedor">Consultivo / Vendas</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">No Modo Automático</label>
+                    <select id="iaTtsAutoMode" class="field text-xs">
+                      <option value="off">Sempre em texto</option>
+                      <option value="mirror">Espelhar cliente (áudio p/ áudio)</option>
+                      <option value="always">Sempre em áudio (WhatsApp)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div id="iaTtsSampleWrap" class="hidden p-3 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-2">
+                  <span id="iaTtsSampleStatus" class="text-[11px] text-emerald-300 block">Amostra pronta</span>
+                  <audio id="iaTtsSamplePlayer" controls class="w-full h-8"></audio>
+                </div>
+
+                <!-- Destaque Modo Híbrido -->
+                <div class="p-4 rounded-xl bg-emerald-500/[0.07] border border-emerald-500/25 flex items-center justify-between gap-4">
+                  <div>
+                    <div class="text-xs font-semibold text-emerald-300">✨ Modo Híbrido Inteligente</div>
+                    <p class="text-[11px] text-[#cbd5e1] mt-0.5">Envia um áudio caloroso e manda logo abaixo os dados copiáveis em texto (PIX, links, endereços ou preços).</p>
+                  </div>
+                  <label class="upd-switch">
+                    <input type="checkbox" id="iaTtsHybridCopyable" checked>
+                    <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                  </label>
+                </div>
+
+                <details class="upd-advanced pt-1">
+                  <summary class="flex items-center justify-between text-xs text-[#9ea5b8] hover:text-white cursor-pointer py-1.5">
+                    <span>Ajustes avançados de voz</span>
+                    <svg class="upd-adv-chevron w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                  </summary>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3">
+                    <div>
+                      <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Limite de caracteres por áudio</label>
+                      <input type="number" id="iaTtsMaxChars" min="120" max="900" step="10" value="450" class="field text-xs">
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Motor de voz</label>
+                      <select id="iaTtsModel" class="field text-xs">
+                        <option value="gemini-3.8-flash-lite-tts">Rápido (Padrão)</option>
+                        <option value="gemini-2.5-flash-preview-tts">Alternativo</option>
+                      </select>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <!-- ABA 3: ATENDIMENTO & REGRAS (Canais, Departamentos, Recursos, Roteamento e Inatividade) -->
+            <div id="iaTab_atendimento" class="hidden ia-panel-enter space-y-5">
+              <!-- Onde atua & Recursos do chat -->
+              <div class="ia-section-card space-y-5">
+                <div>
+                  <h3 class="subtitle-jc text-sm">Canais &amp; Recursos no Chat</h3>
+                  <p class="text-[11px] text-[#7c8394] mt-0.5">Escolha onde o Copiloto fica disponível para a equipe.</p>
+                </div>
+
+                <div>
+                  <div class="text-[11px] uppercase tracking-wider text-[#9ea5b8] mb-2">Canais liberados</div>
                   <div class="flex flex-wrap gap-2">
-                    <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.08] text-xs text-[#e2e8f0] cursor-pointer">
+                    <label class="ia-chip-toggle">
                       <input type="checkbox" id="iaCh_whatsapp" checked class="accent-[#7138C8]">
                       <span>WhatsApp</span>
                     </label>
-                    <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.08] text-xs text-[#e2e8f0] cursor-pointer">
+                    <label class="ia-chip-toggle">
                       <input type="checkbox" id="iaCh_instagram" checked class="accent-[#7138C8]">
-                      <span>Instagram Direct</span>
+                      <span>Instagram</span>
                     </label>
-                    <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.08] text-xs text-[#e2e8f0] cursor-pointer">
+                    <label class="ia-chip-toggle">
                       <input type="checkbox" id="iaCh_facebook" checked class="accent-[#7138C8]">
-                      <span>Facebook Messenger</span>
+                      <span>Facebook</span>
                     </label>
-                    <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.08] text-xs text-[#e2e8f0] cursor-pointer">
+                    <label class="ia-chip-toggle">
                       <input type="checkbox" id="iaCh_olx" checked class="accent-[#7138C8]">
-                      <span>OLX Chat</span>
+                      <span>OLX</span>
                     </label>
                   </div>
                 </div>
 
                 <div class="pt-3 border-t border-white/[0.06]">
-                  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <span class="tech-spec text-[11px] uppercase tracking-wider text-[#9ea5b8]">Departamentos com Copiloto habilitado</span>
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[11px] uppercase tracking-wider text-[#9ea5b8]">Departamentos</span>
                     <label class="inline-flex items-center gap-1.5 text-[11px] text-[#c4b5fd] cursor-pointer">
                       <input type="checkbox" id="iaAllDepts" checked onchange="aiCopilot.onToggleAllDepts(this.checked)" class="accent-[#7138C8]">
-                      <span>Todos os departamentos</span>
+                      <span>Todos</span>
                     </label>
                   </div>
                   <div id="iaDeptCheckboxes" class="flex flex-wrap gap-2"></div>
-                  <p class="text-[11px] text-[#7c8394] mt-2">Além disso, dentro de qualquer chat você pode pausar ou reativar a IA especificamente para aquele atendimento.</p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-5 pt-3 border-t border-white/[0.06]">
-                  <label class="inline-flex items-center gap-2 text-xs text-[#cbd5e1] cursor-pointer">
-                    <input type="checkbox" id="iaIncludeMedia" checked class="accent-[#7138C8]">
-                    <span>Analisar áudios e fotos recentes do cliente (Multimodal)</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-white/[0.06]">
+                  <div class="upd-setting-row p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-medium text-[#F5F5F7]">Entender mídias</div>
+                      <div class="text-[10px] text-[#7c8394]">Áudios e fotos</div>
+                    </div>
+                    <label class="upd-switch">
+                      <input type="checkbox" id="iaIncludeMedia" checked>
+                      <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                  <div class="upd-setting-row p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-medium text-[#F5F5F7]">Autocomplete</div>
+                      <div class="text-[10px] text-[#7c8394]">Sugestões com Tab</div>
+                    </div>
+                    <label class="upd-switch">
+                      <input type="checkbox" id="iaAutocompleteEnabled" checked>
+                      <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                  <div class="upd-setting-row p-3.5 flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs font-medium text-[#F5F5F7]">Grupos WhatsApp</div>
+                      <div class="text-[10px] text-[#7c8394]">Permitir em grupos</div>
+                    </div>
+                    <label class="upd-switch">
+                      <input type="checkbox" id="iaAllowGroups">
+                      <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Roteamento & Transbordo -->
+              <div class="ia-section-card space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 class="subtitle-jc text-sm">Roteamento &amp; Transbordo Humano</h3>
+                    <p class="text-[11px] text-[#7c8394] mt-0.5">Identifica o setor ideal e recomenda atendimento humano quando necessário.</p>
+                  </div>
+                  <label class="upd-switch">
+                    <input type="checkbox" id="iaRoutingEnabled" checked>
+                    <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
                   </label>
-                  <label class="inline-flex items-center gap-2 text-xs text-[#cbd5e1] cursor-pointer">
-                    <input type="checkbox" id="iaAllowGroups" class="accent-[#7138C8]">
-                    <span>Permitir em Grupos do WhatsApp</span>
-                  </label>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Gatilhos para atendente humano</label>
+                    <input id="iaHandoffKeywords" placeholder="Ex.: gerente, reclamação, cancelar" class="field text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Mensagem de encaminhamento (<code class="px-1 rounded bg-white/10">{{departamento}}</code>)</label>
+                    <input id="iaHandoffMessage" placeholder="Vou encaminhar seu atendimento para o setor {{departamento}}." class="field text-xs">
+                  </div>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-white/[0.06]">
+                  <div class="text-[11px] uppercase tracking-wider text-[#9ea5b8]">Critérios por departamento</div>
+                  <div id="iaDeptRulesList" class="space-y-2"></div>
+                </div>
+              </div>
+
+              <!-- Inatividade do Modo Automático -->
+              <div class="ia-section-card space-y-4">
+                <div>
+                  <h3 class="subtitle-jc text-sm">Inatividade do Modo Automático</h3>
+                  <p class="text-[11px] text-[#7c8394] mt-0.5">Envia despedida e encerra o automático se o cliente ficar sem responder.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Tempo limite (minutos · 0 = desativado)</label>
+                    <input type="number" id="iaAutoInactivityMinutes" min="0" max="1440" step="1" value="5" class="field text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Ação após despedida</label>
+                    <select id="iaAutoInactivityAction" class="field text-xs">
+                      <option value="pending" selected>Manter pendente na fila</option>
+                      <option value="close">Encerrar conversa (Resolvida)</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Mensagem de despedida (<code class="px-1 rounded bg-white/10">{{nome}}</code>)</label>
+                  <textarea id="iaAutoFarewellMessage" rows="2" placeholder="Olá {{nome}}! Como não recebemos resposta, estou encerrando o atendimento automático por aqui." class="field text-xs resize-y"></textarea>
                 </div>
               </div>
             </div>
 
-            <!-- Card 2: Personalidade & Base de Conhecimento -->
-            <div class="card p-6 space-y-4">
-              <div>
-                <h3 class="subtitle-jc text-sm">2. Personalidade &amp; Base de Conhecimento</h3>
-                <p class="text-[11px] text-[#7c8394] mt-0.5">Ensine à IA o jeito da sua empresa falar, seus produtos, horários e regras</p>
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- ABA 4: CONEXÃO & AVANÇADO (Chave API, Anti-ban, Orquestração, Limites e Modelo) -->
+            <div id="iaTab_avancado" class="hidden ia-panel-enter space-y-5">
+              <div class="ia-section-card space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="subtitle-jc text-sm">Conexão Google Gemini</h3>
+                    <p class="text-[11px] text-[#7c8394] mt-0.5">Sua chave fica protegida no servidor e fora dos backups.</p>
+                  </div>
+                  <button type="button" onclick="aiCopilot.testarConexao()" class="btn-secondary px-3.5 py-1.5 text-xs">Testar conexão</button>
+                </div>
+
                 <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Nome da empresa</label>
-                  <input id="iaCompanyName" placeholder="Ex.: JC Assistência Técnica" class="field text-xs">
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Chave de API (Gemini API Key)</label>
+                  <div class="flex gap-2">
+                    <input type="password" id="iaApiKey" placeholder="Cole sua chave AIza..." autocomplete="off" class="field text-xs flex-1">
+                    <button type="button" id="btnIaUseEnvKey" onclick="aiCopilot.usarChaveEnv()" class="hidden btn-secondary px-3 py-1.5 text-[11px] text-emerald-400">Usar .env</button>
+                    <button type="button" id="btnIaClearKey" onclick="aiCopilot.limparChave()" class="hidden btn-secondary px-3 py-1.5 text-[11px] text-red-400">Remover</button>
+                  </div>
+                  <p id="iaKeyStatus" class="text-[11px] text-[#7c8394] mt-1.5"></p>
+                </div>
+
+                <details class="upd-advanced">
+                  <summary class="flex items-center justify-between text-xs text-[#c4b5fd] hover:text-white cursor-pointer py-1">
+                    <span>Como gerar uma chave gratuita (2 minutos)</span>
+                    <svg class="upd-adv-chevron w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                  </summary>
+                  <ol class="mt-2.5 space-y-1.5 text-xs text-[#cbd5e1] list-decimal list-inside leading-relaxed pl-1">
+                    <li>Acesse <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[#93c5fd] underline">aistudio.google.com/apikey</a> com sua conta Google.</li>
+                    <li>Clique em <strong>Create API key</strong> e copie o código (<code class="px-1 rounded bg-white/10">AIza...</code>).</li>
+                    <li>Cole acima, clique em <strong>Testar conexão</strong> e salve.</li>
+                  </ol>
+                </details>
+              </div>
+
+              <div class="ia-section-card space-y-4">
+                <div>
+                  <h3 class="subtitle-jc text-sm">Desempenho, Anti-Ban &amp; Limites</h3>
+                  <p class="text-[11px] text-[#7c8394] mt-0.5">Ajustes finos de envio, cota de tokens e integração com Automações.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Delay aleatório anti-ban (0 até N seg)</label>
+                    <input type="number" id="iaSendDelay" min="0" max="120" step="1" value="5" class="field text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Integração com Automações</label>
+                    <select id="iaOrchestrationMode" class="field text-xs">
+                      <option value="rules_only">Sob demanda e Regras (Econômico)</option>
+                      <option value="ai_fallback">Orquestrador IA (Assume sem regra)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Limite automático por conversa (0 = ilimitado)</label>
+                    <input type="number" id="iaMaxAutoReplies" min="0" max="30" step="1" value="6" class="field text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Tamanho máximo da resposta</label>
+                    <select id="iaMaxOutputTokens" class="field text-xs">
+                      <option value="300">Curta (Econômica)</option>
+                      <option value="600" selected>Balanceada (Padrão)</option>
+                      <option value="1000">Detalhada</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Modelo de texto</label>
+                    <select id="iaModel" class="field text-xs">
+                      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recomendado)</option>
+                      <option value="gemini-3.5-flash">gemini-3.5-flash (Completo)</option>
+                      <option value="gemini-flash-lite-latest">gemini-flash-lite-latest</option>
+                      <option value="gemini-flash-latest">gemini-flash-latest</option>
+                      <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1.5">Mensagens de histórico lidas</label>
+                    <input type="number" id="iaMaxHistory" min="5" max="30" value="15" class="field text-xs">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Rodapé limpo de ações -->
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button type="button" onclick="aiCopilot.testarConexao()" class="btn-secondary px-4 py-2 text-xs">Testar conexão</button>
+              <button type="button" onclick="aiCopilot.salvarConfig()" class="btn-primary px-5 py-2 text-xs">Salvar configurações</button>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+      <!-- Reputação & SLA (Gestores & Admins) -->
+      <section id="secao-reputacao" class="secao hidden flex-1 p-6 lg:p-8 overflow-y-auto">
+        <div class="max-w-5xl mx-auto space-y-5">
+          <div class="ia-hero-card p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 class="title-jc text-xl">Reputação &amp; Espera (SLA)</h2>
+                  <span id="repAiQuotaHint" class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#7138C8]/20 text-[#d8b4fe] border border-[#7138C8]/40">IA hoje: 0/60</span>
+                </div>
+                <p class="text-xs text-[#9ea5b8] mt-1">Avaliação comportamental automática ao encerrar atendimentos + alertas contínuos de clientes em espera.</p>
+              </div>
+              <button type="button" onclick="reputationUI.carregar()" class="btn-secondary px-3.5 py-2 text-xs shrink-0">↻ Atualizar</button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-white/[0.07]">
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Nota média equipe</div>
+                <div id="repMediaGeral" class="kpi-value text-2xl text-emerald-300 mt-0.5">—</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Avaliações</div>
+                <div id="repTotalAvaliacoes" class="kpi-value text-2xl text-white mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Alertas conduta</div>
+                <div id="repAlertasConduta" class="kpi-value text-2xl text-red-400 mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Fila em espera</div>
+                <div id="repSlaOverdue" class="kpi-value text-2xl text-amber-300 mt-0.5">0</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ia-tabs-bar">
+            <button type="button" data-rep-tab="equipe" onclick="reputationUI.mudarAba('equipe')" class="ia-tab-btn is-active">🏆 Reputação da Equipe</button>
+            <button type="button" data-rep-tab="config" onclick="reputationUI.mudarAba('config')" class="ia-tab-btn">⚙️ Configurar IA &amp; Alertas SLA</button>
+          </div>
+
+          <div id="repTab_equipe" class="space-y-4">
+            <div id="repWaitingOverdueBox" class="hidden card p-4 border-amber-500/35 space-y-2">
+              <div class="text-xs font-semibold text-amber-300">⏰ Clientes aguardando atendimento acima do tempo limite</div>
+              <div id="repWaitingOverdueList" class="space-y-1.5"></div>
+            </div>
+            <div id="repAgentsList" class="space-y-3"></div>
+          </div>
+
+          <div id="repTab_config" class="hidden space-y-4">
+            <div class="ia-section-card space-y-4">
+              <div class="upd-setting-row p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-semibold text-white">✨ Sistema de Reputação ao Encerrar</div>
+                  <p class="text-[11px] text-[#9ea5b8] mt-0.5">Avalia automaticamente cada atendimento humano finalizado e atualiza a nota do atendente.</p>
+                </div>
+                <label class="upd-switch"><input type="checkbox" id="repCfgEnabled" checked><span class="upd-switch-track"><span class="upd-switch-thumb"></span></span></label>
+              </div>
+
+              <div class="upd-setting-row p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-white">Usar IA Humanizada na análise comportamental</div>
+                  <p class="text-[11px] text-[#9ea5b8] mt-0.5">Quando desligado ou ao atingir o teto diário, usa avaliação métrica de SLA com 0 tokens.</p>
+                </div>
+                <label class="upd-switch"><input type="checkbox" id="repCfgUseAi" checked><span class="upd-switch-track"><span class="upd-switch-thumb"></span></span></label>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Mín. msgs humanas</label>
+                  <input type="number" id="repCfgMinMsgs" min="1" max="10" value="2" class="field">
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Tom de voz padrão</label>
-                  <select id="iaTone" class="field text-xs">
-                    <option value="acolhedor">Acolhedor e simpático</option>
-                    <option value="profissional">Profissional e formal</option>
-                    <option value="direto">Direto e objetivo</option>
-                    <option value="vendedor">Consultivo / Vendas</option>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Amostragem IA</label>
+                  <select id="repCfgSampleRate" class="field">
+                    <option value="100">100% (Todos)</option>
+                    <option value="50">50% (Econômico)</option>
+                    <option value="25">25% (Ultra-econômico)</option>
                   </select>
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Mensagens de histórico lidas</label>
-                  <input type="number" id="iaMaxHistory" min="5" max="30" value="15" class="field text-xs">
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Instruções personalizadas (opcional)</label>
-                <textarea id="iaCustomInstructions" rows="2" placeholder="Ex.: Sempre cumprimente pelo nome; use no máximo 1 emoji; nunca informe valores sem orçamento técnico." class="field text-xs resize-y"></textarea>
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Base de Conhecimento (FAQ, serviços, horários, endereço e políticas)</label>
-                <textarea id="iaKnowledgeBase" rows="6" placeholder="Ex.:&#10;- Horário: Seg a Sex das 08h às 18h, Sáb 08h às 12h.&#10;- Garantia de 90 dias nos serviços.&#10;- Formas de pagamento: PIX, cartão em até 6x sem juros." class="field text-xs resize-y"></textarea>
-              </div>
-            </div>
-
-            <!-- Card 3: Roteamento para Departamentos, Transbordo Humano & Delay Anti-SPAM -->
-            <div class="card p-6 space-y-4">
-              <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-white/[0.08]">
-                <div>
-                  <h3 class="subtitle-jc text-sm">3. Roteamento de Departamentos, Encaminhamento Humano &amp; Delay Anti-SPAM</h3>
-                  <p class="text-[11px] text-[#7c8394] mt-0.5">Ajude a IA a identificar o setor correto, recomendar transbordo para humano e aguardar um intervalo antes do envio</p>
-                </div>
-                <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/[0.09]">
-                  <input type="checkbox" id="iaRoutingEnabled" checked class="accent-[#7138C8] w-4 h-4">
-                  <span class="text-xs font-medium text-[#F5F5F7]">Sugerir setor e transbordo</span>
-                </label>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Delay geral aleatório anti-ban — 0 até N segundos (IA + Automações)</label>
-                  <input type="number" id="iaSendDelay" min="0" max="120" step="1" value="5" class="field text-xs">
-                  <p class="text-[11px] text-[#7c8394] mt-1">Configuração única global do Admin: sorteia um tempo aleatório entre 0 e N segundos antes de cada envio da IA Humanizada e das Automações, reduzindo o risco de banimento no WhatsApp.</p>
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Gatilhos para encaminhar a um atendente humano</label>
-                  <input id="iaHandoffKeywords" placeholder="Ex.: gerente, reclamação, cancelar, falar com atendente" class="field text-xs">
-                  <p class="text-[11px] text-[#7c8394] mt-1">Palavras separadas por vírgula que destacam recomendação imediata de atendimento humano.</p>
-                </div>
-              </div>
-
-              <div>
-                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Mensagem padrão ao encaminhar para departamento (use <code class="px-1 rounded bg-white/10">{{departamento}}</code>)</label>
-                <input id="iaHandoffMessage" placeholder="Vou encaminhar seu atendimento agora para o setor {{departamento}}. Um atendente humano já vai continuar por aqui!" class="field text-xs">
-              </div>
-
-              <div class="space-y-2 pt-2 border-t border-white/[0.06]">
-                <div class="tech-spec text-[11px] uppercase tracking-wider text-[#9ea5b8]">Critérios por departamento (quando a IA deve escolher cada setor)</div>
-                <div id="iaDeptRulesList" class="space-y-2"></div>
-              </div>
-
-              <!-- Orquestração com Automações & Controle de Tokens (Admin) -->
-              <div class="p-4 rounded-xl bg-[#7138C8]/[0.07] border border-[#7138C8]/25 space-y-3">
-                <div>
-                  <div class="tech-spec text-[11px] uppercase tracking-wider text-[#c4b5fd]">Orquestração com Automações &amp; Controle de Tokens</div>
-                  <p class="text-[11px] text-[#9ea5b8] mt-0.5">Define como a IA conversa com as Automações e protege sua cota de tokens contra clientes que enviam muitas mensagens</p>
-                </div>
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div>
-                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Modo de integração</label>
-                    <select id="iaOrchestrationMode" class="field text-xs">
-                      <option value="rules_only">Sob demanda e Regras (Mais econômico)</option>
-                      <option value="ai_fallback">Orquestrador IA (Assume quando regra não casa)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Limite de respostas automáticas / conversa</label>
-                    <input type="number" id="iaMaxAutoReplies" min="0" max="30" step="1" value="6" class="field text-xs">
-                    <p class="text-[10px] text-[#7c8394] mt-1">Em automações: ao atingir, passa para humano (0 = ilimitado). No botão ⚡ Automático manual, vale o tempo de inatividade abaixo.</p>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Tamanho máx. da resposta</label>
-                    <select id="iaMaxOutputTokens" class="field text-xs">
-                      <option value="300">Curta · 300 tokens (Econômica)</option>
-                      <option value="600" selected>Balanceada · 600 tokens (Padrão)</option>
-                      <option value="1000">Detalhada · 1000 tokens</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="pt-3 border-t border-white/[0.07] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <div>
-                    <div class="text-xs font-medium text-[#F5F5F7]">💭 Autocomplete em tempo real no chat</div>
-                    <p class="text-[11px] text-[#9ea5b8] mt-0.5">Acompanha o que o atendente está digitando e mostra sugestões do Gemini em balões de pensamento (pressione <strong>Tab</strong> para preencher o campo).</p>
-                  </div>
-                  <label class="inline-flex items-center gap-2 cursor-pointer px-3 py-1.5 rounded-xl bg-white/[0.04] border border-emerald-500/30 shrink-0">
-                    <input type="checkbox" id="iaAutocompleteEnabled" checked class="accent-emerald-500 w-4 h-4">
-                    <span class="text-xs font-medium text-[#F5F5F7]">Ativar Autocomplete</span>
-                  </label>
-                </div>
-
-                <div class="pt-3 border-t border-white/[0.07] space-y-3">
-                  <div>
-                    <div class="text-xs font-medium text-[#F5F5F7]">⏱ Inatividade do Modo Automático &amp; Despedida</div>
-                    <p class="text-[11px] text-[#9ea5b8] mt-0.5">Quando o modo <strong>⚡ Automático</strong> estiver ativo no chat e o cliente ficar sem responder pelo tempo configurado, a IA envia a despedida e desativa o Automático.</p>
-                  </div>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Tempo limite sem mensagem do cliente (minutos)</label>
-                      <input type="number" id="iaAutoInactivityMinutes" min="0" max="1440" step="1" value="5" class="field text-xs">
-                      <p class="text-[10px] text-[#7c8394] mt-1">Padrão: 5 minutos. Use 0 para desativar o encerramento por inatividade.</p>
-                    </div>
-                    <div>
-                      <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Após enviar a despedida por inatividade</label>
-                      <select id="iaAutoInactivityAction" class="field text-xs">
-                        <option value="pending" selected>Manter Pendente na fila do departamento (Padrão)</option>
-                        <option value="close">Encerrar conversa automaticamente (Resolvida)</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Mensagem de despedida por inatividade (use <code class="px-1 rounded bg-white/10">{{nome}}</code>, <code class="px-1 rounded bg-white/10">{{departamento}}</code> ou <code class="px-1 rounded bg-white/10">{{minutos}}</code>)</label>
-                    <textarea id="iaAutoFarewellMessage" rows="2" placeholder="Olá {{nome}}! Como não recebemos resposta nos últimos minutos, estou encerrando o atendimento automático por aqui. Se precisar de algo mais, é só enviar uma nova mensagem!" class="field text-xs resize-y"></textarea>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.08]">
-                <p id="iaConfigMsg" class="text-xs"></p>
-                <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="aiCopilot.testarConexao()" class="btn-secondary px-4 py-2 text-xs">Testar conexão</button>
-                  <button type="button" onclick="aiCopilot.salvarConfig()" class="btn-primary px-5 py-2 text-xs">Salvar configurações</button>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Teto diário IA (0=ilimitado)</label>
+                  <input type="number" id="repCfgDailyLimit" min="0" max="500" value="60" class="field">
                 </div>
               </div>
             </div>
 
-            <!-- Card 4: Testar Copiloto Agora -->
-            <div class="card p-6 space-y-3">
-              <div>
-                <h3 class="subtitle-jc text-sm">4. Testar Copiloto Agora</h3>
-                <p class="text-[11px] text-[#7c8394] mt-0.5">Simule uma pergunta de cliente para conferir o tom de voz, a base de conhecimento e o departamento escolhido</p>
+            <div class="ia-section-card space-y-4">
+              <div class="upd-setting-row p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div class="text-sm font-semibold text-white">⏰ Alerta Contínuo de Clientes em Espera (SLA)</div>
+                  <p class="text-[11px] text-[#9ea5b8] mt-0.5">Notifica o atendente repetidamente enquanto houver cliente sem atendimento (0 leituras extras no Firebase).</p>
+                </div>
+                <label class="upd-switch"><input type="checkbox" id="slaCfgEnabled" checked><span class="upd-switch-track"><span class="upd-switch-thumb"></span></span></label>
               </div>
-              <div class="flex flex-col sm:flex-row gap-2">
-                <input id="iaTestInput" placeholder="Ex.: Olá, preciso da segunda via do boleto ou falar com o financeiro" class="field text-xs flex-1">
-                <button type="button" onclick="aiCopilot.testarPrompt()" class="btn-primary px-4 py-2 text-xs shrink-0">✨ Gerar resposta de teste</button>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">1º alerta após (min)</label>
+                  <input type="number" id="slaCfgWaitMin" min="1" max="120" value="5" class="field">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Repetir a cada (min)</label>
+                  <input type="number" id="slaCfgRepeatMin" min="1" max="60" value="3" class="field">
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Escalar ao gestor após (min)</label>
+                  <input type="number" id="slaCfgEscalateMin" min="2" max="240" value="10" class="field">
+                </div>
               </div>
-              <div id="iaTestOutput" class="hidden p-3.5 rounded-xl bg-white/[0.03] border border-[#7138C8]/30 text-xs text-[#F5F5F7] whitespace-pre-wrap leading-relaxed"></div>
-              <div id="iaTestRouting" class="hidden p-2.5 rounded-xl bg-[#2563EB]/10 border border-[#2563EB]/30 text-xs text-[#bfdbfe]"></div>
-              <p id="iaTestMeta" class="text-xs"></p>
+
+              <label class="inline-flex items-center gap-2 text-xs text-[#cbd5e1] cursor-pointer">
+                <input type="checkbox" id="slaCfgBusinessHours" checked class="accent-[#7138C8]">
+                <span>Respeitar horário de expediente configurado em Automações</span>
+              </label>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+                <p id="repCfgMsg" class="text-xs empty:hidden"></p>
+                <button type="button" onclick="reputationUI.salvarConfig()" class="btn-primary px-5 py-2 text-xs">Salvar configurações</button>
+              </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Modal Histórico Detalhado do Atendente -->
+        <div id="modalRepHistorico" class="fixed inset-0 bg-black/65 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" onclick="if(event.target===this)reputationUI.fecharHistorico()">
+          <div class="card p-5 w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl space-y-3" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.08]">
+              <h3 id="repHistTitulo" class="subtitle-jc text-sm">Histórico de avaliações</h3>
+              <button type="button" onclick="reputationUI.fecharHistorico()" class="text-[#9ea5b8] hover:text-white text-sm">✕</button>
+            </div>
+            <div id="repHistLista" class="space-y-2.5"></div>
           </div>
         </div>
       </section>
@@ -2322,6 +2709,346 @@
         </div>
       </section>
 
+      <!-- Banco de Dados — Anexar Meu Firebase (BYO Firebase + Economia Spark) -->
+      <section id="secao-firebase" class="secao hidden flex-1 p-6 lg:p-8 overflow-y-auto">
+        <div class="max-w-3xl mx-auto space-y-5">
+
+          <!-- Hero Status -->
+          <div id="fbHeroCard" class="ia-hero-card p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-4 min-w-0">
+                <div id="fbHeroOrb" class="upd-orb is-available">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"></path></svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="fbHeroTitle" class="title-jc text-lg">Banco de Dados Firebase</h2>
+                    <span id="fbHeroPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.06] text-[#9ea5b8] border border-white/[0.1]">Verificando…</span>
+                  </div>
+                  <p id="fbHeroSubtitle" class="text-xs text-[#9ea5b8] mt-1">Anexe o seu próprio projeto Firebase para armazenar conversas e usuários com privacidade.</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="firebaseConfigUI.testarConexao()" class="btn-secondary px-3.5 py-2 text-xs">Testar</button>
+                <button type="button" id="btnFbDisconnect" onclick="firebaseConfigUI.desconectar()" class="hidden btn-secondary px-3 py-2 text-xs text-red-400">Desanexar</button>
+              </div>
+            </div>
+
+            <!-- Medidor de Economia do Plano Gratuito (Spark) -->
+            <div class="grid grid-cols-3 gap-3 pt-3 border-t border-white/[0.07]">
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Leituras na sessão</div>
+                <div id="fbQuotaReads" class="text-base font-bold text-white mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Economizadas (Cache)</div>
+                <div id="fbQuotaCacheHits" class="text-base font-bold text-emerald-300 mt-0.5">0</div>
+              </div>
+              <div class="p-3 rounded-xl bg-white/[0.03] border border-white/[0.06]">
+                <div class="text-[10px] uppercase tracking-wider text-[#7c8394]">Taxa de Economia</div>
+                <div id="fbQuotaHitRate" class="text-base font-bold text-[#c4b5fd] mt-0.5">0%</div>
+              </div>
+            </div>
+            <p id="fbCfgMsg" class="text-xs empty:hidden"></p>
+          </div>
+
+          <!-- Passo 1: Service Account JSON -->
+          <div class="ia-section-card space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="subtitle-jc text-sm">1. Chave Privada do Servidor (Service Account JSON)</h3>
+                <p class="text-[11px] text-[#7c8394] mt-0.5">No Firebase Console → Configurações do projeto → Contas de serviço → Gerar nova chave privada.</p>
+              </div>
+              <label class="btn-secondary px-3 py-1.5 text-xs cursor-pointer">
+                📎 Enviar arquivo .json
+                <input type="file" accept=".json,application/json" class="hidden" onchange="firebaseConfigUI.onArquivoSelecionado(this)">
+              </label>
+            </div>
+            <textarea id="fbServiceAccountJson" rows="4" placeholder='Cole aqui o conteúdo do arquivo JSON (ou clique em "Enviar arquivo .json" acima)...' class="field text-xs font-mono resize-y"></textarea>
+          </div>
+
+          <!-- Passo 2: Web Config -->
+          <div class="ia-section-card space-y-4">
+            <div>
+              <h3 class="subtitle-jc text-sm">2. Configuração Web do Firebase (Login por E-mail)</h3>
+              <p class="text-[11px] text-[#7c8394] mt-0.5">Cole o trecho <code class="px-1 rounded bg-white/10">firebaseConfig</code> do Console para preencher automaticamente, ou digite os campos abaixo.</p>
+            </div>
+            <textarea id="fbWebSnippet" rows="3" oninput="firebaseConfigUI.onColarSnippetWeb()" placeholder='Cole aqui o const firebaseConfig = { apiKey: "...", authDomain: "...", projectId: "...", appId: "..." };' class="field text-xs font-mono resize-y"></textarea>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">API Key</label>
+                <input id="fbWebApiKey" class="field text-xs" placeholder="AIza...">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Auth Domain</label>
+                <input id="fbWebAuthDomain" class="field text-xs" placeholder="meu-projeto.firebaseapp.com">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Project ID</label>
+                <input id="fbWebProjectId" class="field text-xs" placeholder="meu-projeto">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">App ID</label>
+                <input id="fbWebAppId" class="field text-xs" placeholder="1:123456:web:abcdef">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Storage Bucket <span class="text-[#7c8394]">(opcional)</span></label>
+                <input id="fbWebStorageBucket" class="field text-xs" placeholder="meu-projeto.firebasestorage.app">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Messaging Sender ID <span class="text-[#7c8394]">(opcional)</span></label>
+                <input id="fbWebSenderId" class="field text-xs" placeholder="123456789">
+              </div>
+            </div>
+            <details class="upd-advanced">
+              <summary class="flex items-center justify-between text-xs text-[#9ea5b8] hover:text-white cursor-pointer py-1">
+                <span>Opções avançadas (Database ID nomeado)</span>
+                <svg class="upd-adv-chevron w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              </summary>
+              <div class="pt-2">
+                <label class="block text-xs font-medium text-[#b4b9c5] mb-1">Firestore Database ID <span class="text-[#7c8394]">(deixe vazio para "(default)")</span></label>
+                <input id="fbDatabaseId" class="field text-xs" placeholder="(default)">
+              </div>
+            </details>
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/[0.06]">
+              <button type="button" onclick="firebaseConfigUI.testarConexao()" class="btn-secondary px-4 py-2 text-xs">Testar conexão</button>
+              <button type="button" onclick="firebaseConfigUI.salvar()" class="btn-primary px-5 py-2 text-xs">Salvar e conectar Firebase</button>
+            </div>
+          </div>
+
+          <!-- Passo 3 (Opcional): Criar 1º Admin no Firebase -->
+          <div id="fbCreateAdminCard" class="hidden ia-section-card space-y-3">
+            <div>
+              <h3 class="subtitle-jc text-sm">3. Criar Usuário Administrador neste Firebase <span class="text-[#7c8394] font-normal">(opcional)</span></h3>
+              <p class="text-[11px] text-[#7c8394] mt-0.5">Crie rapidamente sua conta de acesso por e-mail/senha no novo projeto Firebase.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <input id="fbAdminNome" class="field text-xs" placeholder="Nome (ex.: João)" value="Administrador">
+              <input id="fbAdminEmail" type="email" class="field text-xs" placeholder="seu@email.com">
+              <input id="fbAdminSenha" type="password" class="field text-xs" placeholder="Senha (mín. 6 caracteres)">
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <p id="fbCreateAdminMsg" class="text-xs empty:hidden"></p>
+              <button type="button" onclick="firebaseConfigUI.criarAdminFirebase()" class="btn-secondary px-4 py-1.5 text-xs shrink-0">Criar Admin no Firebase</button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Atualizações do Sistema (Clean & Premium — somente Admin) -->
+      <section id="secao-atualizacoes" class="secao hidden flex-1 p-6 lg:p-8 overflow-y-auto">
+        <div class="max-w-3xl mx-auto space-y-5">
+
+          <!-- Hero Card: Status Principal -->
+          <div id="updHeroCard" class="upd-hero-card upd-stagger p-6 sm:p-7 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div class="flex items-center gap-4 min-w-0">
+                <div id="updOrb" class="upd-orb is-ok">
+                  <svg id="updOrbIcon" class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+                  </svg>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 id="updHeroTitle" class="title-jc text-lg sm:text-xl text-white">Seu sistema está atualizado</h2>
+                    <span id="updVersionPill" class="hidden px-2 py-0.5 rounded-full text-[10px] font-medium bg-white/[0.06] text-[#cbd5e1] border border-white/[0.1]"></span>
+                  </div>
+                  <p id="updHeroSubtitle" class="text-xs text-[#9ea5b8] mt-1">Verificando estado das atualizações…</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button type="button" id="btnUpdAplicar" onclick="systemUpdate.aplicarAgora()" class="hidden btn-primary px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-2 shadow-lg shadow-[#7138C8]/25">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                  <span>Atualizar agora</span>
+                </button>
+                <button type="button" id="btnUpdVerificar" onclick="systemUpdate.verificarAgora()" class="btn-secondary px-4 py-2.5 text-xs inline-flex items-center gap-2">
+                  <svg id="updCheckIcon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                  <span>Verificar atualizações</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Barra de progresso em tempo real -->
+            <div id="updLiveBanner" class="hidden pt-1 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span id="updLiveText" class="text-[#dbeafe] font-medium">Verificando novidades…</span>
+                <span id="updLiveStage" class="text-[11px] text-sky-300"></span>
+              </div>
+              <div class="upd-progress-track">
+                <div class="upd-progress-bar"></div>
+              </div>
+            </div>
+
+            <!-- Aviso discreto quando há alterações pendentes bloqueando update -->
+            <div id="updLocalNotice" class="hidden px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2.5">
+              <svg class="w-4 h-4 shrink-0 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"></path></svg>
+              <span id="updLocalNoticeText"></span>
+            </div>
+
+            <!-- Novidades disponíveis (Changelog limpo) -->
+            <div id="updChangelogWrap" class="hidden pt-4 border-t border-white/[0.08] space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span id="updChangelogTitle" class="text-xs font-semibold text-[#e9d5ff]">Novidades desta atualização</span>
+                <span class="text-[11px] text-[#7c8394]">Seus dados e sessões permanecem intactos</span>
+              </div>
+              <div id="updChangelogList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Card 2: Preferências de Atualização -->
+          <div class="card upd-stagger upd-stagger-2 p-6 space-y-4">
+            <div>
+              <h3 class="subtitle-jc text-sm">Preferências de Atualização</h3>
+              <p class="text-[11px] text-[#7c8394] mt-0.5">Escolha como a Central de Atendimentos deve se manter sempre atualizada</p>
+            </div>
+
+            <!-- Opção 1: Verificação automática -->
+            <div class="upd-setting-row p-4">
+              <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-[#F5F5F7]">Verificar atualizações automaticamente</div>
+                  <p class="text-[11px] text-[#9ea5b8] mt-0.5">Procura novidades em segundo plano e avisa no menu quando houver melhoria disponível</p>
+                </div>
+                <label class="upd-switch" aria-label="Ativar verificação automática">
+                  <input type="checkbox" id="updEnabled" onchange="systemUpdate.onToggleUI()">
+                  <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div id="updIntervalWrap" class="upd-collapse">
+                <div class="pt-3.5 mt-3.5 border-t border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <span class="text-xs text-[#b4b9c5]">Frequência de verificação</span>
+                  <select id="updInterval" class="field text-xs sm:w-52">
+                    <option value="15">A cada 15 minutos</option>
+                    <option value="30">A cada 30 minutos</option>
+                    <option value="60" selected>A cada 1 hora (Recomendado)</option>
+                    <option value="180">A cada 3 horas</option>
+                    <option value="360">A cada 6 horas</option>
+                    <option value="720">A cada 12 horas</option>
+                    <option value="1440">1 vez por dia</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Opção 2: Instalação automática -->
+            <div class="upd-setting-row p-4">
+              <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-[#F5F5F7]">Instalar e reiniciar automaticamente</div>
+                  <p class="text-[11px] text-[#9ea5b8] mt-0.5">Aplica novas versões sozinho com validação de integridade e reversão automática em caso de erro</p>
+                </div>
+                <label class="upd-switch" aria-label="Ativar instalação automática">
+                  <input type="checkbox" id="updAutoApply" onchange="systemUpdate.onToggleUI()">
+                  <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                </label>
+              </div>
+              <div id="updWindowWrap" class="upd-collapse">
+                <div class="pt-3.5 mt-3.5 border-t border-white/[0.06] space-y-3">
+                  <div class="flex items-center justify-between gap-3">
+                    <div>
+                      <div class="text-xs text-[#e2e8f0]">Atualizar apenas no horário silencioso</div>
+                      <p class="text-[11px] text-[#7c8394]">Evita reiniciar durante o expediente da equipe</p>
+                    </div>
+                    <label class="upd-switch" aria-label="Restringir à janela silenciosa">
+                      <input type="checkbox" id="updWindowEnabled" checked onchange="systemUpdate.onToggleUI()">
+                      <span class="upd-switch-track"><span class="upd-switch-thumb"></span></span>
+                    </label>
+                  </div>
+                  <div id="updWindowTimes" class="grid grid-cols-2 gap-3 max-w-xs">
+                    <div>
+                      <label class="block text-[11px] text-[#9ea5b8] mb-1">Das</label>
+                      <input type="time" id="updWindowStart" value="02:00" class="field text-xs">
+                    </div>
+                    <div>
+                      <label class="block text-[11px] text-[#9ea5b8] mb-1">Até</label>
+                      <input type="time" id="updWindowEnd" value="05:00" class="field text-xs">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Opções avançadas (recolhido por padrão para manter a interface limpa) -->
+            <details class="upd-advanced rounded-xl bg-white/[0.015] border border-white/[0.06]">
+              <summary class="px-4 py-3 cursor-pointer flex items-center justify-between text-xs text-[#9ea5b8] hover:text-[#e2e8f0] transition select-none">
+                <span class="font-medium">Opções avançadas</span>
+                <svg class="upd-adv-chevron w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+              </summary>
+              <div class="px-4 pb-4 pt-2 border-t border-white/[0.06] space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-medium text-[#b4b9c5] mb-1">Origem (Remote)</label>
+                    <input id="updRemoteName" value="wppauto" placeholder="wppauto" class="field text-xs">
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-[#b4b9c5] mb-1">Canal (Branch)</label>
+                    <input id="updBranch" value="main" placeholder="main" class="field text-xs">
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-medium text-[#b4b9c5] mb-1">Token GitHub (somente se repositório privado)</label>
+                    <div class="flex gap-2">
+                      <input type="password" id="updGithubToken" placeholder="ghp_... ou github_pat_..." autocomplete="off" class="field text-xs flex-1">
+                      <button type="button" id="btnUpdUseEnvToken" onclick="systemUpdate.usarTokenEnv()" class="hidden btn-secondary px-2.5 py-1.5 text-[11px] text-emerald-400">Usar .env</button>
+                      <button type="button" id="btnUpdClearToken" onclick="systemUpdate.limparToken()" class="hidden btn-secondary px-2.5 py-1.5 text-[11px] text-red-400">Remover</button>
+                    </div>
+                    <p id="updTokenStatus" class="text-[11px] text-[#7c8394] mt-1"></p>
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-[#b4b9c5] mb-1">Caminho do Git (vazio = automático)</label>
+                    <input id="updGitPath" placeholder="Detecção automática" class="field text-xs">
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-5 pt-1">
+                  <label class="inline-flex items-center gap-2 text-xs text-[#cbd5e1] cursor-pointer">
+                    <input type="checkbox" id="updRunSyntaxCheck" checked class="accent-[#7138C8]">
+                    <span>Validar integridade antes de reiniciar</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 text-xs text-[#cbd5e1] cursor-pointer">
+                    <input type="checkbox" id="updAllowDirtyStash" class="accent-amber-500">
+                    <span>Guardar ajustes locais automaticamente antes de atualizar</span>
+                  </label>
+                </div>
+              </div>
+            </details>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <p id="updConfigMsg" class="text-xs"></p>
+              <button type="button" id="btnUpdSalvar" onclick="systemUpdate.salvarConfig()" class="btn-primary px-5 py-2 text-xs font-medium">Salvar preferências</button>
+            </div>
+          </div>
+
+          <!-- Card 3: Reversão Rápida (exibido apenas quando há versão anterior disponível) -->
+          <div id="updRollbackCard" class="hidden card upd-stagger upd-stagger-3 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-500/20">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"></path></svg>
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-white">Restaurar versão anterior</div>
+                <p id="updRollbackInfo" class="text-[11px] text-[#9ea5b8] mt-0.5"></p>
+              </div>
+            </div>
+            <button type="button" id="btnUpdRollback" onclick="systemUpdate.reverterAnterior()" class="btn-secondary px-4 py-2 text-xs text-amber-300 shrink-0">Reverter versão</button>
+          </div>
+
+          <!-- Card 4: Atividade Recente -->
+          <div id="updHistoryCard" class="card upd-stagger upd-stagger-4 p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="subtitle-jc text-sm">Histórico recente</h3>
+              <span id="updHistoryCount" class="text-[11px] text-[#7c8394]"></span>
+            </div>
+            <div id="updHistoryList" class="space-y-2">
+              <div class="text-xs text-[#7c8394] py-4 text-center">Nenhuma atualização realizada ainda.</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
     </main>
   </div>
 
@@ -2344,6 +3071,8 @@
 <script src="/js/chat.js"></script>
 <script src="/js/dashboard.js"></script>
 <script src="/js/users.js"></script>
+<script src="/js/roles.js"></script>
+<script src="/js/reputation.js"></script>
 <script src="/js/departments.js"></script>
 <script src="/js/automations.js"></script>
 <script src="/js/ai-copilot.js"></script>
@@ -2355,6 +3084,8 @@
 <script src="/js/instagram-config.js"></script>
 <script src="/js/facebook-olx-config.js"></script>
 <script src="/js/backup.js"></script>
+<script src="/js/firebase-config.js"></script>
+<script src="/js/system-update.js"></script>
 <script src="/js/support.js"></script>
 <script src="/js/perfil.js"></script>
 <script>

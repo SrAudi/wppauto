@@ -164,6 +164,9 @@ window.chat = {
       if (typeof window.aiCopilot.renderBriefing === 'function') window.aiCopilot.renderBriefing(conversa);
     }
     if (window.app) window.app.secaoAtual = 'chat';
+    if (window.mobileUI && typeof window.mobileUI.onSecaoMudou === 'function') {
+      window.mobileUI.onSecaoMudou('chat', 'Conversa');
+    }
     window.socketIO.joinConversation(this.conversaId);
     await this.carregarMensagens();
     this._iniciarSyncSeguranca();
@@ -549,6 +552,9 @@ window.chat = {
       return;
     }
     if (!this.conversaAtual || !this.conversaAtual.contact_id) return;
+    if (window.mobileUI && typeof window.mobileUI.fecharTodosSheets === 'function') {
+      window.mobileUI.fecharTodosSheets();
+    }
     painel.classList.remove('hidden');
     await this.carregarPerfilContato();
   },
@@ -2028,6 +2034,9 @@ window.chat = {
     const vaiAbrir = painel.classList.contains('hidden');
     this.fecharPopovers();
     if (vaiAbrir) {
+      if (window.mobileUI && typeof window.mobileUI.onChatOverlayOpen === 'function') {
+        window.mobileUI.onChatOverlayOpen('emoji');
+      }
       if (window.emojiPicker && !painel.innerHTML) {
         window.emojiPicker.mount('painelEmoji', (emoji) => this.inserirEmoji(emoji));
       }
@@ -2058,6 +2067,9 @@ window.chat = {
     const vaiAbrir = p.classList.contains('hidden');
     this.fecharPopovers();
     if (vaiAbrir) {
+      if (window.mobileUI && typeof window.mobileUI.onChatOverlayOpen === 'function') {
+        window.mobileUI.onChatOverlayOpen('rapido');
+      }
       p.classList.remove('hidden');
       if (!p.innerHTML) this.carregarRapidas(true);
     }
@@ -2072,10 +2084,15 @@ window.chat = {
       const h = this._h();
       p.innerHTML = this._rapidas.length
         ? this._rapidas.map((qr, idx) => `
-          <button type="button" onclick="chat.usarRapidaIdx(${idx})" class="px-3 py-2 rounded-lg bg-[#171a22] border border-white/[0.08] text-xs text-left text-[#F5F5F7] hover:border-[#7138C8]/60 hover:bg-[#1e222d] transition">
-            <div class="font-semibold text-[#F5F5F7]">${h.escapeHtml(qr.nome)}</div>
-            <div class="text-[11px] text-[#7c8394] truncate mt-0.5">${h.escapeHtml(qr.texto)}</div>
-          </button>
+          <div class="flex items-stretch gap-1 rounded-lg bg-[#171a22] border border-white/[0.08] hover:border-[#7138C8]/60 hover:bg-[#1e222d] transition overflow-hidden">
+            <button type="button" onclick="chat.usarRapidaIdx(${idx})" class="flex-1 min-w-0 px-3 py-2 text-xs text-left text-[#F5F5F7]">
+              <div class="font-semibold text-[#F5F5F7] truncate">${h.escapeHtml(qr.nome)}</div>
+              <div class="text-[11px] text-[#7c8394] truncate mt-0.5">${h.escapeHtml(qr.texto)}</div>
+            </button>
+            ${qr.audio_path ? `
+              <button type="button" onclick="chat.enviarAudioRapidaIdx(${idx})" title="Enviar áudio pronto desta resposta rápida" class="px-2.5 bg-[#7138C8]/20 hover:bg-[#7138C8]/40 text-[#e9d5ff] border-l border-white/[0.08] text-xs shrink-0 transition">🎙️</button>
+            ` : ''}
+          </div>
         `).join('')
         : '<div class="col-span-2 text-xs text-[#7c8394] py-2 text-center">Nenhuma resposta rápida cadastrada</div>';
     } catch (e) { /* ignora */ }
@@ -2085,6 +2102,39 @@ window.chat = {
     const qr = (this._rapidas || [])[idx];
     if (!qr) return;
     this.usarRapida(qr.texto);
+  },
+
+  async enviarAudioRapidaIdx(idx) {
+    const qr = (this._rapidas || [])[idx];
+    if (!qr || !qr.audio_path || !this.conversaId) return;
+    this.fecharPopovers('rapido');
+    try {
+      const res = await window.api('/api/messages', {
+        method: 'POST',
+        body: {
+          conversationId: String(this.conversaId),
+          content: qr.texto || '',
+          type: 'audio',
+          media_path: qr.audio_path,
+          media_name: `${qr.nome || 'audio'}.ogg`,
+          media_mime: qr.audio_mime || 'audio/ogg; codecs=opus',
+          ptt: true,
+          audio_duration: qr.audio_duration || 1,
+          audio_waveform: qr.audio_waveform || null,
+        },
+      });
+      if (res && res.conversation && this.conversaAtual) {
+        Object.assign(this.conversaAtual, res.conversation);
+        if (typeof this.atualizarStatusConv === 'function') this.atualizarStatusConv(this.conversaAtual);
+      }
+      if (typeof this._marcarBotPausadoLocal === 'function') this._marcarBotPausadoLocal();
+      if (res && res.message && typeof this.inserirMensagem === 'function') {
+        this.inserirMensagem(res.message);
+        if (typeof this._rolarFim === 'function') this._rolarFim();
+      }
+    } catch (e) {
+      alert('Erro ao enviar áudio rápido: ' + ((e && e.data && e.data.message) || e.message || 'falha desconhecida'));
+    }
   },
 
   usarRapida(texto) {

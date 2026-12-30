@@ -25,13 +25,55 @@ window.grupos = {
       const groupContacts = (contactsRes && contactsRes.contacts) || [];
       const groupConvs = (convsRes && convsRes.conversations) || [];
       const convByContactId = new Map();
+      const convByGroupJid = new Map();
       groupConvs.forEach((cv) => {
-        if (cv && cv.contact_id) convByContactId.set(String(cv.contact_id), cv);
+        if (!cv) return;
+        if (cv.contact_id) convByContactId.set(String(cv.contact_id), cv);
+        const jidKey = String(cv.wa_jid || cv.wa_id || '').trim().toLowerCase();
+        if (jidKey) {
+          const prev = convByGroupJid.get(jidKey);
+          if (!prev || Number(cv.ultimo_atendimento_em || 0) > Number(prev.ultimo_atendimento_em || 0)) {
+            convByGroupJid.set(jidKey, cv);
+          }
+        }
       });
 
-      const merged = groupContacts.map((g) => {
-        const cv = convByContactId.get(String(g.id)) || null;
-        return {
+      const byKey = new Map();
+      const contactIdToKey = new Map();
+      const upsertMerged = (item) => {
+        const jidKey = String(item.wa_jid || item.wa_id || '').trim().toLowerCase();
+        const cidStr = item.contact_id != null && item.contact_id !== '' ? String(item.contact_id) : '';
+        const existingKeyFromCid = cidStr ? contactIdToKey.get(cidStr) : null;
+        const key = existingKeyFromCid || jidKey || (cidStr ? `cid:${cidStr}` : '');
+        if (!key) return;
+        if (cidStr) contactIdToKey.set(cidStr, key);
+        const prev = byKey.get(key);
+        if (!prev) {
+          byKey.set(key, item);
+          return;
+        }
+        // Mescla mantendo conversa existente, nome real, participantes e timestamp mais recente
+        const hasRealName = (n) => Boolean(n && n !== 'Grupo do WhatsApp');
+        byKey.set(key, {
+          contact_id: item.conversation_id && !prev.conversation_id ? item.contact_id : prev.contact_id,
+          conversation_id: prev.conversation_id || item.conversation_id || null,
+          wa_id: prev.wa_id || item.wa_id,
+          wa_jid: prev.wa_jid || item.wa_jid,
+          nome: hasRealName(prev.nome) ? prev.nome : item.nome,
+          group_subject: hasRealName(prev.group_subject) ? prev.group_subject : item.group_subject,
+          participants_count: prev.participants_count != null ? prev.participants_count : item.participants_count,
+          contato_avatar_em: prev.contato_avatar_em || item.contato_avatar_em || null,
+          ultimo_atendimento_em: Math.max(Number(prev.ultimo_atendimento_em) || 0, Number(item.ultimo_atendimento_em) || 0),
+          unread_count: Math.max(Number(prev.unread_count) || 0, Number(item.unread_count) || 0),
+          is_group: true,
+        });
+      };
+
+      groupContacts.forEach((g) => {
+        if (!g) return;
+        const jidKey = String(g.wa_jid || g.wa_id || '').trim().toLowerCase();
+        const cv = convByContactId.get(String(g.id)) || (jidKey ? convByGroupJid.get(jidKey) : null) || null;
+        upsertMerged({
           contact_id: g.id,
           conversation_id: cv ? cv.id : null,
           wa_id: g.wa_id,
@@ -43,28 +85,28 @@ window.grupos = {
           ultimo_atendimento_em: (cv && cv.ultimo_atendimento_em) || g.atualizado_em || g.criado_em || 0,
           unread_count: (cv && Number(cv.unread_count)) || 0,
           is_group: true,
-        };
+        });
       });
 
       // Inclui conversas de grupo cujo contato possa não estar na lista por qualquer razão
       groupConvs.forEach((cv) => {
         if (!cv || !cv.contact_id) return;
-        if (!merged.some((m) => String(m.contact_id) === String(cv.contact_id))) {
-          merged.push({
-            contact_id: cv.contact_id,
-            conversation_id: cv.id,
-            wa_id: cv.wa_id,
-            wa_jid: cv.wa_jid || cv.wa_id,
-            nome: cv.group_subject || cv.contato_nome || 'Grupo do WhatsApp',
-            group_subject: cv.group_subject || cv.contato_nome || 'Grupo do WhatsApp',
-            participants_count: cv.participants_count ?? null,
-            contato_avatar_em: cv.contato_avatar_em || null,
-            ultimo_atendimento_em: cv.ultimo_atendimento_em || 0,
-            unread_count: Number(cv.unread_count) || 0,
-            is_group: true,
-          });
-        }
+        upsertMerged({
+          contact_id: cv.contact_id,
+          conversation_id: cv.id,
+          wa_id: cv.wa_id,
+          wa_jid: cv.wa_jid || cv.wa_id,
+          nome: cv.group_subject || cv.contato_nome || 'Grupo do WhatsApp',
+          group_subject: cv.group_subject || cv.contato_nome || 'Grupo do WhatsApp',
+          participants_count: cv.participants_count ?? null,
+          contato_avatar_em: cv.contato_avatar_em || null,
+          ultimo_atendimento_em: cv.ultimo_atendimento_em || 0,
+          unread_count: Number(cv.unread_count) || 0,
+          is_group: true,
+        });
       });
+
+      const merged = Array.from(byKey.values());
 
       merged.sort((a, b) => {
         const diff = Number(b.ultimo_atendimento_em || 0) - Number(a.ultimo_atendimento_em || 0);

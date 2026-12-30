@@ -29,6 +29,9 @@ window.whatsapp = {
     const headerStatus = document.getElementById('statusWA');
 
     // Atualiza indicador no topo
+    if (window.mobileUI && typeof window.mobileUI.onWaStatus === 'function') {
+      window.mobileUI.onWaStatus(data);
+    }
     if (headerStatus) {
       const mapHeader = {
         conectado: '<span class="text-green-400">conectado</span>',

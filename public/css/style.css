@@ -3,16 +3,20 @@
 
 :root {
   --jc-grafite: #111318;
+  --jc-navy-deep: #070B14;
+  --jc-navy: #0D1630;
+  --jc-navy-elevated: #14224A;
   --jc-roxo: #7138C8;
   --jc-roxo-hover: #602cb0;
+  --jc-roxo-glow: #9353F5;
   --jc-azul: #2563EB;
   --jc-azul-hover: #1d4ed8;
   --jc-gelo: #F5F5F7;
 
-  --bg-canvas: #0b0d11;
+  --bg-canvas: #080B14;
   --bg-surface: #111318;
-  --bg-elevated: #171a22;
-  --bg-input: #0e1015;
+  --bg-elevated: #161B29;
+  --bg-input: #0D111D;
   --border-subtle: rgba(245, 245, 247, 0.08);
   --border-strong: rgba(245, 245, 247, 0.16);
   --text-primary: #F5F5F7;
@@ -87,8 +91,48 @@ body {
 
 /* Sidebar */
 .sidebar {
-  background: var(--jc-grafite);
+  background: linear-gradient(180deg, #0D1221 0%, var(--jc-grafite) 42%, #0B0E18 100%);
   border-right: 1px solid var(--border-subtle);
+}
+
+/* Nova Logomarca — Ninja Dark Shadow (Dark + Azul Marinho + Roxo) */
+.jc-ninja-mark {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(circle at 30% 20%, rgba(113, 56, 200, 0.34), rgba(13, 22, 48, 0.96) 62%, #070B14 100%);
+  border: 1px solid rgba(147, 83, 245, 0.42);
+  box-shadow: 0 8px 24px -8px rgba(113, 56, 200, 0.55), 0 0 0 1px rgba(37, 99, 235, 0.18) inset;
+}
+
+.jc-ninja-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 7%;
+  display: block;
+  filter: drop-shadow(0 0 6px rgba(113, 56, 200, 0.35));
+}
+
+.jc-ninja-mark-hero {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1.35rem;
+  box-shadow: 0 14px 36px -10px rgba(113, 56, 200, 0.65), 0 0 28px rgba(37, 99, 235, 0.25), 0 0 0 1px rgba(168, 127, 240, 0.32) inset;
+}
+
+.jc-ninja-mark-nav {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.78rem;
+}
+
+.jc-ninja-mark-sm {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.7rem;
 }
 
 .nav-item {
@@ -1666,4 +1710,334 @@ body {
   color: #7c8394;
   height: 0.9rem;
   line-height: 0.9rem;
+}
+
+/* --- Atualizações do Sistema: UI Clean, Premium & Animada --- */
+@keyframes updFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes updOrbPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.28), 0 0 28px rgba(52, 211, 153, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(52, 211, 153, 0), 0 0 36px rgba(52, 211, 153, 0.28);
+  }
+}
+
+@keyframes updOrbAvailable {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(113, 56, 200, 0.38), 0 0 30px rgba(37, 99, 235, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(113, 56, 200, 0), 0 0 42px rgba(37, 99, 235, 0.38);
+  }
+}
+
+@keyframes updSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes updProgressSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+.upd-stagger {
+  animation: updFadeSlideIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.upd-stagger-2 { animation-delay: 60ms; }
+.upd-stagger-3 { animation-delay: 120ms; }
+.upd-stagger-4 { animation-delay: 180ms; }
+
+.upd-hero-card {
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(113, 56, 200, 0.13) 0%, rgba(37, 99, 235, 0.06) 45%, rgba(17, 19, 24, 0.92) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 1.25rem;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.upd-hero-card.is-available {
+  border-color: rgba(113, 56, 200, 0.45);
+  box-shadow: 0 18px 48px -18px rgba(113, 56, 200, 0.35);
+}
+
+.upd-orb {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+}
+
+.upd-orb.is-ok {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.12));
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+  animation: updOrbPulse 3.2s ease-in-out infinite;
+}
+
+.upd-orb.is-available {
+  background: linear-gradient(135deg, rgba(113, 56, 200, 0.35), rgba(37, 99, 235, 0.28));
+  border: 1px solid rgba(168, 127, 240, 0.55);
+  color: #e9d5ff;
+  animation: updOrbAvailable 2.4s ease-in-out infinite;
+}
+
+.upd-orb.is-busy {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(37, 99, 235, 0.18));
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #93c5fd;
+}
+
+.upd-orb.is-error {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(185, 28, 28, 0.12));
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
+.upd-spin {
+  animation: updSpin 0.9s linear infinite;
+}
+
+.upd-progress-track {
+  position: relative;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.upd-progress-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #7138C8 0%, #38bdf8 55%, #2563EB 100%);
+  animation: updProgressSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Toggle switch moderno */
+.upd-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.upd-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+
+.upd-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: background 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
+}
+
+.upd-switch-thumb {
+  position: absolute;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.24s ease;
+}
+
+.upd-switch input:checked + .upd-switch-track {
+  background: linear-gradient(135deg, #7138C8 0%, #2563EB 100%);
+  border-color: rgba(168, 127, 240, 0.65);
+  box-shadow: 0 0 14px rgba(113, 56, 200, 0.35);
+}
+
+.upd-switch input:checked + .upd-switch-track .upd-switch-thumb {
+  transform: translateX(20px);
+  background: #ffffff;
+}
+
+.upd-setting-row {
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.upd-setting-row:hover {
+  border-color: rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.upd-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease, margin 0.25s ease;
+}
+
+.upd-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.upd-collapse > div {
+  overflow: hidden;
+}
+
+.upd-changelog-item {
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.upd-changelog-item:hover {
+  transform: translateX(3px);
+  border-color: rgba(168, 127, 240, 0.35);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.upd-advanced summary {
+  list-style: none;
+}
+
+.upd-advanced summary::-webkit-details-marker {
+  display: none;
+}
+
+.upd-advanced[open] .upd-adv-chevron {
+  transform: rotate(180deg);
+}
+
+.upd-adv-chevron {
+  transition: transform 0.22s ease;
+}
+
+/* ==========================================================
+   IA Humanizada — Clean & Premium Studio UI
+   ========================================================== */
+@keyframes iaPanelFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.ia-hero-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: radial-gradient(120% 140% at 0% 0%, rgba(113, 56, 200, 0.16) 0%, rgba(37, 99, 235, 0.06) 50%, rgba(15, 17, 23, 0.94) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ia-hero-card.is-active {
+  border-color: rgba(113, 56, 200, 0.42);
+  box-shadow: 0 18px 46px -22px rgba(113, 56, 200, 0.4);
+}
+
+.ia-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0.35rem;
+  border-radius: 0.95rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ia-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #9ea5b8;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ia-tab-btn:hover {
+  color: #f5f5f7;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.ia-tab-btn.is-active {
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(113, 56, 200, 0.32) 0%, rgba(37, 99, 235, 0.22) 100%);
+  border-color: rgba(168, 127, 240, 0.42);
+  box-shadow: 0 6px 18px -8px rgba(113, 56, 200, 0.55);
+}
+
+.ia-panel-enter {
+  animation: iaPanelFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ia-chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.75rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.75rem;
+  color: #e2e8f0;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.ia-chip-toggle:hover {
+  border-color: rgba(168, 127, 240, 0.45);
+  background: rgba(113, 56, 200, 0.08);
+}
+
+.ia-section-card {
+  border-radius: 1.15rem;
+  background: rgba(17, 19, 25, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 1.4rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ia-panel-enter {
+    animation: none !important;
+  }
+  .upd-stagger,
+  .upd-orb,
+  .upd-spin,
+  .upd-progress-bar {
+    animation: none !important;
+  }
 }

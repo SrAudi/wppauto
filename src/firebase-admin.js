@@ -59,6 +59,9 @@ function readServiceAccountFile(filePath, projectIdHint = '') {
 
 function loadServiceAccount(env = process.env, baseDir = path.resolve(__dirname, '..')) {
   const projectIdHint = (env.FIREBASE_PROJECT_ID || '').trim();
+  if (String(env.FIREBASE_DISCONNECTED || '').trim().toLowerCase() === 'true') {
+    throw buildMissingCredentialError(path.resolve(baseDir, DEFAULT_SERVICE_ACCOUNT_PATH), projectIdHint);
+  }
   const inlineJson = (env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   if (inlineJson) {
     return {
@@ -121,6 +124,32 @@ function initFirebaseAdmin(opts = {}) {
   return cachedInstance;
 }
 
+function isFirebaseConfigured(env = process.env, baseDir = path.resolve(__dirname, '..')) {
+  try {
+    const { credentialObject, source } = loadServiceAccount(env, baseDir);
+    const projectId = (env.FIREBASE_PROJECT_ID || '').trim() || credentialObject.project_id || '';
+    return { configured: true, projectId, clientEmail: credentialObject.client_email || '', source };
+  } catch (e) {
+    return { configured: false, projectId: '', clientEmail: '', source: null, error: e.message };
+  }
+}
+
+async function resetFirebaseAdmin() {
+  cachedInstance = null;
+  try {
+    const { getApps, deleteApp } = require('firebase-admin/app');
+    const apps = getApps();
+    for (const app of apps) {
+      await deleteApp(app).catch(() => {});
+    }
+  } catch (e) { /* ignora */ }
+}
+
+async function reinitFirebaseAdmin(opts = {}) {
+  await resetFirebaseAdmin();
+  return initFirebaseAdmin(opts);
+}
+
 function getFirebaseAdmin() {
   if (!cachedInstance) {
     return initFirebaseAdmin();
@@ -129,7 +158,12 @@ function getFirebaseAdmin() {
 }
 
 module.exports = {
+  DEFAULT_SERVICE_ACCOUNT_PATH,
+  parseServiceAccountJson,
   loadServiceAccount,
+  isFirebaseConfigured,
   initFirebaseAdmin,
+  resetFirebaseAdmin,
+  reinitFirebaseAdmin,
   getFirebaseAdmin
 };

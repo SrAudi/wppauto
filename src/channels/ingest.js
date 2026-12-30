@@ -9,6 +9,7 @@
 const defaultDb = require('../db');
 const defaultAutomationEngine = require('../automations/engine');
 const { emitNotificationForConversation } = require('../sockets');
+const slaMonitor = require('../services/sla-monitor');
 
 function normalizeType(rawType) {
   const t = String(rawType || 'text').trim().toLowerCase();
@@ -139,6 +140,7 @@ async function ingestInstagramDirect({
       io.emit('conversation:updated', convFull);
     }
     io.emit('message:new', { conversationId: conv.id, message: msg });
+    slaMonitor.trackConversation(convFull);
     emitNotificationForConversation(io, convFull, {
       channel: 'instagram',
       conversationId: conv.id,
@@ -301,6 +303,7 @@ async function ingestFacebookMessenger({
     if (isNewConversation) io.emit('conversation:new', convFull);
     else io.emit('conversation:updated', convFull);
     io.emit('message:new', { conversationId: conv.id, message: msg });
+    slaMonitor.trackConversation(convFull);
     emitNotificationForConversation(io, convFull, {
       channel: 'facebook',
       conversationId: conv.id,
@@ -442,6 +445,7 @@ async function ingestOlxChat({
     if (isNewConversation) io.emit('conversation:new', convFull);
     else io.emit('conversation:updated', convFull);
     io.emit('message:new', { conversationId: conv.id, message: msg });
+    slaMonitor.trackConversation(convFull);
     emitNotificationForConversation(io, convFull, {
       channel: 'olx',
       conversationId: conv.id,

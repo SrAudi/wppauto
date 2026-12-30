@@ -28,7 +28,7 @@ window.socketIO = {
       });
       this.io.on('disconnect', () => console.log('[socket.io] desconectado'));
       this.io.on('erro', (payload) => { console.warn('[socket.io] erro', payload); this.dispatch('erro', payload); });
-      ['wa:status','ig:status','fb:status','olx:status','message:new','message:sent','message:status','notification:message','conversation:new','conversation:assigned','conversation:status_changed','conversation:updated','conversation:read','conversation:deleted','contact:updated','group:updated','ai:auto_preview','joined'].forEach((ev) => {
+      ['wa:status','ig:status','fb:status','olx:status','message:new','message:sent','message:status','notification:message','conversation:new','conversation:assigned','conversation:status_changed','conversation:updated','conversation:read','conversation:deleted','contact:updated','group:updated','ai:auto_preview','system:update_status','sla:waiting_alert','reputation:updated','joined'].forEach((ev) => {
         this.io.on(ev, (payload) => this.dispatch(ev, payload));
       });
       return this.io;

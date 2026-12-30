@@ -386,6 +386,24 @@ window.notificacoes = {
     return true;
   },
 
+  receberAlertaSla(payload) {
+    if (!payload || !payload.conversationId) return false;
+    const isCritical = payload.severity === 'critical';
+    const min = Number(payload.waitingMinutes) || 1;
+    const nome = payload.contactName || 'Cliente';
+    const prefix = isCritical ? '🚨 URGENTE' : '⏰ Em espera';
+    this.exibirToast({
+      conversationId: String(payload.conversationId),
+      contato_nome: `${prefix} · ${nome}`,
+      channel: payload.channel || 'whatsapp',
+      preview: `Aguardando atendimento há ${min} min — Toque para assumir agora!`,
+    }, { durationMs: isCritical ? 9000 : 7000 });
+    if (this._prefs.soundEnabled) {
+      this.tocarSom();
+    }
+    return true;
+  },
+
   _enqueueToast(payload, opts = {}) {
     if (!payload || payload.conversationId == null) return null;
     const convKey = String(payload.conversationId);
@@ -459,9 +477,11 @@ window.notificacoes = {
       this._toasts.delete(convKey);
     }
 
-    // Garante limite máximo de cards ativos
+    // Garante limite máximo de cards ativos (no mobile limita a 2 banners slim para não poluir a tela)
+    const isMobileBody = Boolean(typeof document !== 'undefined' && document.body && document.body.classList && document.body.classList.contains('mobile-body'));
+    const maxVisible = isMobileBody ? Math.min(2, this.MAX_VISIBLE) : this.MAX_VISIBLE;
     const activeEntries = Array.from(this._toasts.values()).filter((e) => !e.leaving);
-    while (activeEntries.length >= this.MAX_VISIBLE) {
+    while (activeEntries.length >= maxVisible) {
       const oldest = activeEntries.shift();
       if (oldest) this.dispensar(oldest.key);
     }
